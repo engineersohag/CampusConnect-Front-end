@@ -715,4 +715,6 @@ const stringsBn = <String, String>{
   'Job news': 'চাকরির খবর',
   'Notice': 'নোটিশ',
   'Event': 'ইভেন্ট',
+  'You and 1 other': 'আপনি ও আরও ১ জন',
+  '1 view, {0}': '১ বার দেখা, {0}',
 };

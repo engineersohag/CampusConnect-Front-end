@@ -46,6 +46,7 @@ class PostCard extends StatelessWidget {
           if (post.poll == null && post.text.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 10), child: full ? SelectableText(post.text, style: const TextStyle(height: 1.5)) : _Text(post.text)),
           if (post.poll != null) PollView(post),
           if (post.shared != null) SharedPost(post.shared!),
+          if (post.media.isNotEmpty && post.poll == null && post.text.isEmpty) const SizedBox(height: 10),
           if (post.media.isNotEmpty) PostMedia(post),
           if (!full) ActionRow(post),
         ]),
@@ -244,6 +245,8 @@ class ActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mine = reactionOf(post.myReaction), others = post.reactions - (mine == null ? 0 : 1);
+    // The list does not say which kinds others used, so theirs show as a like.
+    final faces = {?mine, if (others > 0) reactions.first};
     Widget btn(IconData i, String l, VoidCallback tap, {Color c = C.muted, VoidCallback? hold}) => Expanded(
           child: Semantics(
             button: true,
@@ -256,9 +259,9 @@ class ActionRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Row(children: [
             if (post.reactions > 0) ...[
-              SizedBox(width: 34, height: 20, child: Stack(children: [for (final (i, r) in reactions.take(2).indexed) Positioned(left: i * 14, child: Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, color: r.color, border: Border.all(color: Colors.white, width: 1.5)), child: Icon(r.icon, size: 11, color: Colors.white)))])),
+              SizedBox(width: faces.length * 14 + 6, height: 20, child: Stack(children: [for (final (i, r) in faces.indexed) Positioned(left: i * 14, child: Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, color: r.color, border: Border.all(color: Colors.white, width: 1.5)), child: Icon(r.icon, size: 11, color: Colors.white)))])),
               const SizedBox(width: 6),
-              Expanded(child: Muted(mine == null ? num_(others) : others == 0 ? 'You'.tr : 'You and {0} others'.trf([others]), lines: 1)),
+              Expanded(child: Muted(mine == null ? num_(others) : others == 0 ? 'You'.tr : others == 1 ? 'You and 1 other'.tr : 'You and {0} others'.trf([others]), lines: 1)),
             ] else
               const Spacer(),
             if (post.comments > 0) Muted(post.comments == 1 ? '1 comment'.tr : '{0} comments'.trf([post.comments])),

@@ -320,7 +320,7 @@ class VideoScreen extends StatelessWidget {
                 child: ListView(padding: EdgeInsets.zero, children: [
                   Section(children: [
                     H1(v.title, size: 21),
-                    Muted('{0} views, {1}'.trf([v.views, ago(v.at).toLowerCase()])),
+                    Muted(v.views == 1 ? '1 view, {0}'.trf([ago(v.at).toLowerCase()]) : '{0} views, {1}'.trf([v.views, ago(v.at).toLowerCase()])),
                     PersonRow(v.author, trailing: v.author.id == context.session.me?.id ? null : FollowButton(v.author)),
                     if (v.description.isNotEmpty) Text(v.description),
                   ]),

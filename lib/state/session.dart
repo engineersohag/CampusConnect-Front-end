@@ -178,6 +178,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> refreshCounts() async {
+    if (!(me?.canEnter ?? false)) return;
     try {
       final c = await repos.notices.counts();
       unreadNotices = c['notifications'] ?? 0;

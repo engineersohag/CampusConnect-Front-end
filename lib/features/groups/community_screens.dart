@@ -109,7 +109,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   ),
                   Section(children: [
                     Row(spacing: 8, children: [Flexible(child: H1(c.name, size: 22)), if (c.official) const VerifiedTick(size: 20)]),
-                    Muted(c.pending ? 'Waiting for an admin to approve'.tr : '{0} members: students, teachers and alumni'.trf([c.members]), size: 15),
+                    Muted(c.pending ? 'Waiting for an admin to approve'.tr : c.members == 1 ? '1 member'.tr : '{0} members: students, teachers and alumni'.trf([c.members]), size: 15),
                     if (c.about.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(c.about)),
                     if (!c.pending)
                       Padding(
