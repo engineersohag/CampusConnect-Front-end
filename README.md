@@ -4,7 +4,7 @@ The app that connects polytechnic students, teachers and alumni in Bangladesh. F
 
 ## Run it
 
-Needs Flutter 3.50.4 or newer.
+Needs Flutter 3.50.4 or newer, and Java 21 for Android builds (it comes with Android Studio).
 
 ```
 flutter pub get

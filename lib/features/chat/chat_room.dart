@@ -227,7 +227,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           return Column(key: ValueKey(m.id), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             if (gap) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Muted(dayLabel(m.at), size: 13, align: TextAlign.center)),
                             _Bubble(m, mine: mine, showName: c.isGroup && !mine && first, group: c.isGroup),
-                            if (i == lastMine && _out.isEmpty && !c.isGroup) Padding(padding: const EdgeInsets.only(bottom: 4), child: Muted((m.seen ? 'Seen' : 'Sent').tr, size: 13, align: TextAlign.right)),
+                            if (i == lastMine && _out.isEmpty && !c.isGroup) Padding(padding: const EdgeInsets.only(bottom: 4), child: Muted((m.seen || i < _messages.length - 1 ? 'Seen' : 'Sent').tr, size: 13, align: TextAlign.right)),
                           ]);
                         },
                       ),
