@@ -1,0 +1,153 @@
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import '../../core/l10n.dart';
+import '../../core/theme.dart';
+import '../../data/models.dart';
+import '../../state/session.dart';
+import '../../widgets/app_image.dart';
+import '../../widgets/common.dart';
+import '../../widgets/photo_pick.dart';
+import '../auth/verify_screens.dart' show localUrl;
+import 'post_card.dart';
+
+/// What the create page starts with.
+class CreateArgs {
+  const CreateArgs({this.text = '', this.share, this.groupId, this.communityId, this.placeName, this.start});
+  final String text;
+  final Post? share;
+  final int? groupId, communityId;
+  final String? placeName;
+
+  /// photo or poll
+  final String? start;
+  CreateArgs starting(String s) => CreateArgs(text: text, share: share, groupId: groupId, communityId: communityId, placeName: placeName, start: s);
+}
+
+class CreatePostScreen extends StatefulWidget {
+  const CreatePostScreen({super.key, this.args = const CreateArgs()});
+  final CreateArgs args;
+  @override
+  State<CreatePostScreen> createState() => _CreatePostScreenState();
+}
+
+class _CreatePostScreenState extends State<CreatePostScreen> {
+  late final _text = TextEditingController(text: widget.args.text);
+  final _question = TextEditingController(), _options = [TextEditingController(), TextEditingController()];
+  final _photos = <XFile>[];
+  late bool _poll = widget.args.start == 'poll';
+  String _audience = 'everyone';
+  bool _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.args.start == 'photo') WidgetsBinding.instance.addPostFrameCallback((_) => _addPhotos());
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_text, _question, ..._options]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _addPhotos() async {
+    final f = await pickPhotos(context, limit: 10);
+    if (mounted && f.isNotEmpty) setState(() { _photos.addAll(f.take(10 - _photos.length)); _poll = false; });
+  }
+
+  bool get _changed => _text.text.trim() != widget.args.text || _photos.isNotEmpty || _question.text.isNotEmpty;
+
+  Future<void> _post() async {
+    final r = context.repos, bus = context.bus, go = GoRouter.of(context), a = widget.args;
+    final choices = [for (final o in _options) if (o.text.trim().isNotEmpty) o.text.trim()];
+    if (_poll && (_question.text.trim().isEmpty || choices.length < 2)) return context.toast('A poll needs a question and two options.'.tr);
+    if (!_poll && _text.text.trim().isEmpty && _photos.isEmpty && a.share == null) return context.toast('Write something or add a photo first.'.tr);
+    final media = [for (final p in _photos) (await r.media.send(p, 'image')).id];
+    await r.posts.create({
+      'text': _text.text.trim(),
+      'audience': _audience,
+      if (media.isNotEmpty) 'media_ids': media,
+      if (_poll) 'poll': {'question': _question.text.trim(), 'options': choices},
+      if (a.share != null) 'shared_post_id': a.share!.id,
+      'group_id': ?a.groupId,
+      'community_id': ?a.communityId,
+    });
+    _left = true;
+    bus.bump('posts');
+    if (!mounted) return;
+    context.toast('Your post is live'.tr);
+    a.groupId == null && a.communityId == null ? go.go('/home') : context.back();
+  }
+
+  Future<void> _close() async {
+    if (_changed && !await confirm(context, title: 'Leave without posting?'.tr, body: 'What you wrote will be lost.'.tr, yes: 'Leave'.tr)) return;
+    _left = true;
+    if (mounted) context.back();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = context.watch<Session>().me, a = widget.args;
+    Widget tool(IconData i, String l, Color c, VoidCallback go) => Expanded(child: InkWell(onTap: go, child: Container(constraints: const BoxConstraints(minHeight: 52), child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 7, children: [Icon(i, size: 23, color: c), Text(l.tr, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.muted))]))));
+    return PopScope(
+      canPop: _left,
+      onPopInvokedWithResult: (did, _) {
+        if (did) return;
+        if (_changed) {
+          _close();
+        } else {
+          _left = true;
+          context.back();
+        }
+      },
+      child: Scaffold(
+        appBar: TopBar('Create post'.tr, sub: a.placeName == null ? null : 'in {0}'.trf([a.placeName]), onBack: _close, actions: [AsyncButton('Post'.tr, _post, small: true, kind: Btn.primary), const SizedBox(width: 8)]),
+        body: ListView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.symmetric(vertical: 16), children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(spacing: 12, children: [Avatar(me, size: 50), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(me?.name ?? ''), Muted(a.placeName == null ? 'Who can see this post?'.tr : a.placeName!)]))])),
+          if (a.groupId == null && a.communityId == null) Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow(const {'everyone': 'Everyone', 'institute': 'My institute', 'connections': 'Connections'}, _audience, (v) => setState(() => _audience = v), pad: 16)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(controller: _text, minLines: _photos.isEmpty && !_poll && a.share == null ? 6 : 3, maxLines: null, maxLength: 5000, textCapitalization: TextCapitalization.sentences, autofocus: a.start == null && a.text.isEmpty, style: const TextStyle(fontSize: 19, height: 1.45), decoration: InputDecoration(hintText: 'What do you want to share?'.tr, hintStyle: const TextStyle(fontSize: 19, color: C.muted), counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero)),
+          ),
+          if (a.share != null) SharedPost(a.share!),
+          for (final p in _photos)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Stack(children: [ClipRRect(borderRadius: BorderRadius.circular(8), child: AppImage(localUrl(p), height: 210, width: double.infinity)), Positioned(right: 8, top: 8, child: IconBtn(LucideIcons.x, 'Remove photo', () => setState(() => _photos.remove(p)), color: Colors.white, bg: C.scrim))]),
+            ),
+          if (_poll)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: C.border, width: 1.5)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+                Field('Poll question'.tr, _question, maxLength: 200),
+                for (final (i, o) in _options.indexed) Field('Option {0}'.trf([i + 1]), o, maxLength: 80),
+                if (_options.length < 6) SButton.small('Add an option'.tr, () => setState(() => _options.add(TextEditingController())), icon: LucideIcons.plus, kind: Btn.quiet),
+              ]),
+            ),
+        ]),
+        bottomNavigationBar: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: Material(
+            color: Colors.white,
+            shape: const Border(top: BorderSide(color: C.line)),
+            child: SafeArea(
+              top: false,
+              child: Row(children: [
+                tool(LucideIcons.image, 'Photo', C.blue, _addPhotos),
+                tool(LucideIcons.video, 'Video', C.teal, () { _left = true; context.pushReplacement('/video-upload', extra: CreateArgs(text: _text.text, groupId: a.groupId, communityId: a.communityId, placeName: a.placeName)); }),
+                tool(LucideIcons.chartNoAxesColumn, 'Poll', C.brown, () => setState(() { _poll = !_poll; if (_poll) _photos.clear(); })),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

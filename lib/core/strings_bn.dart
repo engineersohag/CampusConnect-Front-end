@@ -1,0 +1,1 @@
+const stringsBn = <String, String>{};
