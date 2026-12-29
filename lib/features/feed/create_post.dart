@@ -15,15 +15,21 @@ import 'post_card.dart';
 
 /// What the create page starts with.
 class CreateArgs {
-  const CreateArgs({this.text = '', this.share, this.groupId, this.communityId, this.placeName, this.start});
+  const CreateArgs({this.text = '', this.share, this.groupId, this.communityId, this.placeName, this.start, this.canNotice = false, this.category});
   final String text;
   final Post? share;
   final int? groupId, communityId;
   final String? placeName;
 
+  /// May post a notice or an event in this community.
+  final bool canNotice;
+
+  /// Community posts only: help or job.
+  final String? category;
+
   /// photo or poll
   final String? start;
-  CreateArgs starting(String s) => CreateArgs(text: text, share: share, groupId: groupId, communityId: communityId, placeName: placeName, start: s);
+  CreateArgs starting(String s) => CreateArgs(text: text, share: share, groupId: groupId, communityId: communityId, placeName: placeName, start: s, canNotice: canNotice, category: category);
 }
 
 class CreatePostScreen extends StatefulWidget {
@@ -35,10 +41,11 @@ class CreatePostScreen extends StatefulWidget {
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
   late final _text = TextEditingController(text: widget.args.text);
-  final _question = TextEditingController(), _options = [TextEditingController(), TextEditingController()];
+  final _title = TextEditingController(), _question = TextEditingController(), _options = [TextEditingController(), TextEditingController()];
   final _photos = <XFile>[];
   late bool _poll = widget.args.start == 'poll';
-  String _audience = 'everyone';
+  String _audience = 'everyone', _cat = '';
+  bool get _titled => _cat == 'notice' || _cat == 'event';
   bool _left = false;
 
   @override
@@ -49,7 +56,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   @override
   void dispose() {
-    for (final c in [_text, _question, ..._options]) {
+    for (final c in [_text, _title, _question, ..._options]) {
       c.dispose();
     }
     super.dispose();
@@ -60,15 +67,16 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     if (mounted && f.isNotEmpty) setState(() { _photos.addAll(f.take(10 - _photos.length)); _poll = false; });
   }
 
-  bool get _changed => _text.text.trim() != widget.args.text || _photos.isNotEmpty || _question.text.isNotEmpty;
+  bool get _changed => _text.text.trim() != widget.args.text || _photos.isNotEmpty || _question.text.isNotEmpty || _title.text.isNotEmpty;
 
   Future<void> _post() async {
     final r = context.repos, bus = context.bus, go = GoRouter.of(context), a = widget.args;
     final choices = [for (final o in _options) if (o.text.trim().isNotEmpty) o.text.trim()];
+    if (_titled && (_title.text.trim().isEmpty || _text.text.trim().isEmpty)) return context.toast('Write a title and the details.'.tr);
     if (_poll && (_question.text.trim().isEmpty || choices.length < 2)) return context.toast('A poll needs a question and two options.'.tr);
     if (!_poll && _text.text.trim().isEmpty && _photos.isEmpty && a.share == null) return context.toast('Write something or add a photo first.'.tr);
     final media = [for (final p in _photos) (await r.media.send(p, 'image')).id];
-    await r.posts.create({
+    final p = await r.posts.create({
       'text': _text.text.trim(),
       'audience': _audience,
       if (media.isNotEmpty) 'media_ids': media,
@@ -76,11 +84,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       if (a.share != null) 'shared_post_id': a.share!.id,
       'group_id': ?a.groupId,
       'community_id': ?a.communityId,
+      if (_cat.isNotEmpty) 'category': _cat,
+      if (_titled) 'title': _title.text.trim(),
     });
     _left = true;
     bus.bump('posts');
     if (!mounted) return;
-    context.toast('Your post is live'.tr);
+    context.toast((p.waiting ? 'Sent. A group admin checks it first.' : 'Your post is live').tr);
     a.groupId == null && a.communityId == null ? go.go('/home') : context.back();
   }
 
@@ -110,6 +120,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         body: ListView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.symmetric(vertical: 16), children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(spacing: 12, children: [Avatar(me, size: 50), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(me?.name ?? ''), Muted(a.placeName == null ? 'Who can see this post?'.tr : a.placeName!)]))])),
           if (a.groupId == null && a.communityId == null) Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow(const {'everyone': 'Everyone', 'institute': 'My institute', 'connections': 'Connections'}, _audience, (v) => setState(() => _audience = v), pad: 16)),
+          if (a.communityId != null) ...[
+            Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow({'': 'Normal post', 'help': 'Study help', 'job': 'Job news', if (a.canNotice) 'notice': 'Notice', if (a.canNotice) 'event': 'Event'}, _cat, (v) => setState(() { _cat = v; if (_titled) _poll = false; }), pad: 16)),
+            if (_titled) Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Field('Title'.tr, _title, maxLength: 160)),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: TextField(controller: _text, minLines: _photos.isEmpty && !_poll && a.share == null ? 6 : 3, maxLines: null, maxLength: 5000, textCapitalization: TextCapitalization.sentences, autofocus: a.start == null && a.text.isEmpty, style: const TextStyle(fontSize: 19, height: 1.45), decoration: InputDecoration(hintText: 'What do you want to share?'.tr, hintStyle: const TextStyle(fontSize: 19, color: C.muted), counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero)),
@@ -141,8 +155,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               top: false,
               child: Row(children: [
                 tool(LucideIcons.image, 'Photo', C.blue, _addPhotos),
-                tool(LucideIcons.video, 'Video', C.teal, () { _left = true; context.pushReplacement('/video-upload', extra: CreateArgs(text: _text.text, groupId: a.groupId, communityId: a.communityId, placeName: a.placeName)); }),
-                tool(LucideIcons.chartNoAxesColumn, 'Poll', C.brown, () => setState(() { _poll = !_poll; if (_poll) _photos.clear(); })),
+                if (!_titled) tool(LucideIcons.video, 'Video', C.teal, () { _left = true; context.pushReplacement('/video-upload', extra: CreateArgs(text: _text.text, groupId: a.groupId, communityId: a.communityId, placeName: a.placeName, category: _titled || _cat.isEmpty ? null : _cat)); }),
+                if (!_titled) tool(LucideIcons.chartNoAxesColumn, 'Poll', C.brown, () => setState(() { _poll = !_poll; if (_poll) _photos.clear(); })),
               ]),
             ),
           ),

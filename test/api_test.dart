@@ -102,7 +102,7 @@ void main() {
         if (o.method == 'PUT') got += b.length;
         return (200, {'data': {'id': 'u1', 'received': got}});
       });
-      final up = VideoUpload(Repos(api).media, pieceBytes: 4);
+      final up = VideoUpload(Repos(api).media, maxBytes: 1024, pieceBytes: 4);
       await up.choose(XFile.fromData(Uint8List(10), name: 'a.mp4'));
       expect(up.stage, UploadStage.ready);
       final puts = s.seen.where((o) => o.method == 'PUT').toList();

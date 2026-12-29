@@ -15,8 +15,8 @@ Without an API address the app runs on sample data that lives inside the app. Ch
 
 ## Connect the live API
 
-1. Build the calls in [docs/API.md](docs/API.md) in Laravel.
-2. Give the app the address. Nothing else changes, no screen has to be touched:
+1. Put the Laravel project from the `campus-connect` repository on your server. Its own guide says how. The calls are listed in [docs/API.md](docs/API.md).
+2. Give the app the address of that server:
 
 ```
 flutter run --dart-define=API_BASE_URL=https://api.example.com/api/v1
@@ -33,7 +33,7 @@ The sample buttons disappear by themselves when an address is set.
 
 ## Get an APK
 
-GitHub builds one for every pull request: **Actions > App > newest run > sutro-apk**. To build one for the live API, open **Actions > App > Run workflow** and type the API address. On your own computer: `flutter build apk --release`.
+GitHub builds one for every pull request: **Actions > App > newest run > sutro-apk**. To build one for the live API, open **Settings > Secrets and variables > Actions > Variables** and add `API_BASE_URL`, `SHARE_BASE_URL`, `GOOGLE_SERVER_CLIENT_ID` and `AD_UNIT_ANDROID` (leave out what you do not have yet), then run the workflow again. Or open **Actions > App > Run workflow** and type the API address. On your own computer: `flutter build apk --release`.
 
 ## Before Google Play
 

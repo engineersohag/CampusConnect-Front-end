@@ -53,7 +53,7 @@ class AuthRepo {
   /// Institute, technology and other pick lists.
   Future<MetaLists> lists() async => MetaLists(_d(await _a.get('/meta')));
 
-  /// Remote switches: where ads may show and how many a day.
+  /// Remote switches: ads, ways to log in and size limits.
   Future<Json> config() async => _d(await _a.get('/config'));
 }
 
@@ -135,6 +135,8 @@ class GroupRepo {
   Future<List<GroupMember>> members(int id) async => listOf((await _a.get('/groups/$id/members'))['data'], GroupMember.fromJson);
   Future<List<User>> requests(int id) async => listOf((await _a.get('/groups/$id/requests'))['data'], User.fromJson);
   Future<void> answerRequest(int id, int userId, bool approve) => _a.put('/groups/$id/requests/$userId', {'approve': approve});
+  Future<List<Post>> waiting(int id) async => listOf((await _a.get('/groups/$id/waiting'))['data'], Post.fromJson);
+  Future<void> answerPost(int id, int postId, bool approve) => _a.put('/groups/$id/waiting/$postId', {'approve': approve});
   Future<void> invite(int id, List<int> userIds) => _a.post('/groups/$id/invite', {'user_ids': userIds});
   Future<List<GroupFile>> files(int id) async => listOf((await _a.get('/groups/$id/files'))['data'], GroupFile.fromJson);
 }
@@ -160,7 +162,11 @@ class ChatRepo {
   Future<Chat> open(List<int> userIds, {String name = ''}) async => Chat.fromJson(_d(await _a.post('/chats', {'user_ids': userIds, 'name': name})));
 
   /// Oldest first. [afterId] returns only newer messages, [beforeId] older ones.
-  Future<List<Message>> messages(int id, {int? afterId, int? beforeId}) async => listOf((await _a.get('/chats/$id/messages', {'after_id': afterId, 'before_id': beforeId}))['data'], Message.fromJson);
+  /// Also the newest message that someone else in the chat has read.
+  Future<(List<Message>, int)> messages(int id, {int? afterId, int? beforeId}) async {
+    final r = await _a.get('/chats/$id/messages', {'after_id': afterId, 'before_id': beforeId});
+    return (listOf(r['data'], Message.fromJson), r['meta']?['seen_id'] as int? ?? 0);
+  }
   Future<Message> send(int id, {String type = 'text', String text = '', int? mediaId, int? duration}) async => Message.fromJson(_d(await _a.post('/chats/$id/messages', {'type': type, 'text': text, 'media_id': mediaId, 'duration': duration})));
   Future<void> read(int id) => _a.post('/chats/$id/read');
   Future<void> mute(int id, bool on) => _a.put('/chats/$id/mute', {'muted': on});
@@ -188,7 +194,7 @@ class MediaRepo {
   /// Photos, card pictures and voice messages: one request.
   Future<Media> send(XFile f, String type) async => Media.fromJson(_d(await _a.upload('/media', f, {'type': type})));
 
-  // Videos up to 1 GB: start, send pieces, finish. The server reports how much it has, so a dropped upload continues.
+  // Videos: start, send pieces, finish. The server reports how much it has, so a dropped upload continues.
   Future<UploadState> start({required String name, required int size}) async => UploadState.fromJson(_d(await _a.post('/uploads', {'name': name, 'size': size, 'type': 'video'})));
   Future<UploadState> status(String id) async => UploadState.fromJson(_d(await _a.get('/uploads/$id')));
   Future<UploadState> piece(String id, int offset, dynamic bytes) async => UploadState.fromJson(_d(await _a.putBytes('/uploads/$id', bytes, {'offset': offset})));

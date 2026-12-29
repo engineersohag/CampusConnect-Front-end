@@ -124,7 +124,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+  Widget build(BuildContext context) {
+    final s = context.session, google = s.loginWith('google'), both = s.loginWith('email') && s.loginWith('roll');
+    if (!both) _by = s.loginWith('roll') ? 'roll' : 'email';
+    return AnnotatedRegion<SystemUiOverlayStyle>(
         value: darkBars,
         child: Scaffold(
           body: SafeArea(
@@ -134,13 +137,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: FormPage(fill: true, children: [
                   const Row(children: [SutroMark(52), SizedBox(width: 6), Text('Sutro', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: C.navy, height: 1, letterSpacing: -.6))]),
                   H1('Log in'.tr),
-                  AsyncButton('Continue with Google'.tr, _google, kind: Btn.plain, leading: Image.asset('assets/brand/google.png', width: 20, height: 20)),
-                  Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Muted('or use your account'.tr)), const Expanded(child: Divider())]),
+                  if (google) AsyncButton('Continue with Google'.tr, _google, kind: Btn.plain, leading: Image.asset('assets/brand/google.png', width: 20, height: 20)),
+                  if (google) Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Muted('or use your account'.tr)), const Expanded(child: Divider())]),
                   Container(
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: C.border, width: 1.5)),
                     child: Column(children: [
-                      TabsRow(const {'email': 'Email', 'roll': 'Roll number'}, _by, (v) => setState(() => _by = v)),
+                      if (both) TabsRow(const {'email': 'Email', 'roll': 'Roll number'}, _by, (v) => setState(() => _by = v)),
                       Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(spacing: 14, children: [
@@ -164,6 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       );
+  }
 
   /// Quick logins for the sample version. They vanish once an API address is set.
   Widget _demo() => Container(

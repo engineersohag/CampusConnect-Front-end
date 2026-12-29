@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sutro/app.dart' show SutroApp;
 import 'package:sutro/data/models.dart' show Role;
-import 'package:sutro/widgets/common.dart' show SButton;
+import 'package:sutro/widgets/common.dart' show SButton, Section;
 import 'support.dart';
 
 void main() {
@@ -88,12 +90,55 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('a post waits until a group admin approves it', (t) async {
+    final app = await openApp(t, user: 1, at: '/home');
+    await app.session.repos.posts.create({'text': 'Please check this', 'group_id': 1});
+    expect((await app.session.repos.posts.list('/groups/1/posts')).items.any((p) => p.text == 'Please check this'), isFalse);
+    await closeApp(t);
+
+    final admin = await openApp(t, user: 4, at: '/home');
+    admin.session.repos.api.token = 'sample-1';
+    await admin.session.repos.posts.create({'text': 'Please check this', 'group_id': 1});
+    admin.session.repos.api.token = 'sample-4';
+    admin.session.setMe(admin.session.me!);
+    final page = t.element(find.byType(Scaffold).first);
+    GoRouter.of(page).push('/group/1/manage');
+    await settle(t);
+    expect(find.text('1 post waits for you'), findsOneWidget);
+    expect(find.text('Please check this'), findsOneWidget);
+    await tap(t, find.descendant(of: find.ancestor(of: find.text('1 post waits for you'), matching: find.byType(Section)), matching: find.text('Approve')));
+    expect(find.text('1 post waits for you'), findsNothing);
+    expect((await admin.session.repos.posts.list('/groups/1/posts')).items.any((p) => p.text == 'Please check this' && !p.waiting), isTrue);
+    await closeApp(t);
+  });
+
+  testWidgets('only a teacher may choose notice for a community post', (t) async {
+    await openApp(t, user: 1, at: '/community/1');
+    await tap(t, find.text('Create post'));
+    expect(find.text('Job news'), findsOneWidget);
+    expect(find.text('Notice'), findsNothing);
+    await closeApp(t);
+  });
+
+  testWidgets('ways to log in follow the admin panel', (t) async {
+    final app = await openApp(t, at: '/login');
+    expect(find.text('Continue with Google'), findsOneWidget);
+    app.session.config = {'login': {'google': false, 'email': true, 'roll': false}};
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(SutroApp(session: app.session, initial: '/login'));
+    await settle(t);
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('Roll number'), findsNothing);
+    expect(find.text('Email address'), findsOneWidget);
+    await closeApp(t);
+  });
+
   testWidgets('sending a chat message shows it and keeps it', (t) async {
     final app = await openApp(t, user: 1, at: '/chat/1');
     await t.enterText(find.byType(EditableText), 'CV pathiyechi');
     await tap(t, find.byTooltip('Send'));
     expect(find.text('CV pathiyechi'), findsOneWidget);
-    expect((await app.session.repos.chats.messages(1)).last.text, 'CV pathiyechi');
+    expect((await app.session.repos.chats.messages(1)).$1.last.text, 'CV pathiyechi');
     await closeApp(t);
   });
 

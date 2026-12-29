@@ -255,13 +255,13 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
   }
 
   Future<void> _share() async {
-    final r = context.repos, bus = context.bus;
+    final r = context.repos, bus = context.bus, mb = context.session.maxVideoMb;
     if (_text.text.trim().isEmpty && _file == null) return context.toast('Write something or add a photo first.'.tr);
     int? media;
     if (_file != null && _isVideo) {
-      final up = VideoUpload(r.media);
+      final up = VideoUpload(r.media, maxBytes: mb * 1024 * 1024);
       await up.choose(_file!);
-      if (up.stage == UploadStage.tooBig) throw ApiException('This video is over the 1 GB limit.', status: 422);
+      if (up.stage == UploadStage.tooBig) throw ApiException('This video is over the {0} limit.'.trf([sizeLimit(mb)]), status: 422);
       if (up.stage != UploadStage.ready) throw ApiException('The upload stopped. Try again.', status: 500);
       media = (await up.finish(title: '', description: '')).id;
       up.dispose();
@@ -271,7 +271,7 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
     await r.stories.create(text: _text.text.trim(), background: _file == null ? _bg : null, mediaId: media);
     bus.bump('stories');
     if (!mounted) return;
-    context.toast('Your story is live for 24 hours'.tr);
+    context.toast('Your story is live for {0} hours'.trf([context.session.storyHours]));
     context.back();
   }
 
@@ -331,7 +331,7 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
                           for (final (k, l) in [('blue', 'Blue'), ('gold', 'Brown'), ('teal', 'Teal')]) _dot(k, const SizedBox(), storyColors[k]!, l, () => setState(() { _bg = k; _file = null; }), _file == null && _bg == k),
                         ]),
                         AsyncButton('Share to story'.tr, _share, kind: Btn.white),
-                        Text('Photo or video, gone after 24 hours'.tr, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                        Text('Photo or video, gone after {0} hours'.trf([context.session.storyHours]), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
                       ]),
                     ),
                   ),

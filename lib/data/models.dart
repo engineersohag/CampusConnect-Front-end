@@ -77,6 +77,9 @@ class Me extends User {
   /// none, pending, approved, rejected
   String get review => j['review_status'] ?? 'none';
 
+  /// What the admin wrote when a card was not accepted.
+  String get reviewReason => j['review_reason'] ?? '';
+
   /// Set by the server once per event: {type: semester|alumni|alumni_verified, semester: 6}
   Json? get celebration => _map(j['celebration']);
 
@@ -138,6 +141,9 @@ class Post {
   /// normal, notice, event
   String get kind => j['kind'] ?? 'normal';
   String get title => j['title'] ?? '';
+
+  /// True until a group admin approves the post.
+  bool get waiting => j['status'] == 'waiting';
   Post copy(Json change) => Post({...j, ...change});
 }
 
@@ -248,6 +254,10 @@ class Community {
 
   /// True until an admin approves a new community.
   bool get pending => j['status'] == 'pending';
+  bool get canPost => joined && j['can_post'] != false;
+
+  /// Teachers and the people who run the community.
+  bool get canNotice => j['can_notice'] == true;
 }
 
 class Chat {
@@ -292,7 +302,7 @@ class AppNotice {
   factory AppNotice.fromJson(Json j) => AppNotice(j);
   int get id => j['id'];
 
-  /// like, comment, mention, connection_request, connection_accepted, group_invite, share, semester, review
+  /// like, comment, mention, connection_request, connection_accepted, group_invite, group_request, group_post, share, semester, review
   String get type => j['type'] ?? '';
   late final User? actor = j['actor'] == null ? null : User.fromJson(_map(j['actor'])!);
   String get body => j['body'] ?? '';

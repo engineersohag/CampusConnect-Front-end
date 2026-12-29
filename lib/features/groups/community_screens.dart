@@ -114,7 +114,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     if (!c.pending)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: Row(spacing: 8, children: [Expanded(child: _CommunityJoin(c, wide: true)), if (c.joined) Expanded(child: SButton.small('Create post'.tr, () => context.push('/create', extra: CreateArgs(communityId: c.id, placeName: c.name)), wide: true))]),
+                        child: Row(spacing: 8, children: [Expanded(child: _CommunityJoin(c, wide: true)), if (c.canPost) Expanded(child: SButton.small('Create post'.tr, () => context.push('/create', extra: CreateArgs(communityId: c.id, placeName: c.name, canNotice: c.canNotice)), wide: true))]),
                       ),
                   ]),
                   Container(color: Colors.white, padding: const EdgeInsets.only(bottom: 12), child: ChipsRow(const {'all': 'All', 'notice': 'Notices', 'help': 'Study help', 'job': 'Jobs', 'event': 'Events'}, _cat, (v) => setState(() => _cat = v), pad: 16)),

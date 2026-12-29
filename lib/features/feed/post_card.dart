@@ -16,8 +16,8 @@ typedef Reaction = ({String key, IconData icon, Color color, String label});
 const reactions = <Reaction>[
   (key: 'like', icon: LucideIcons.thumbsUp, color: C.blue, label: 'Like'),
   (key: 'love', icon: LucideIcons.heart, color: C.red, label: 'Love'),
-  (key: 'idea', icon: LucideIcons.lightbulb, color: C.brown, label: 'Helpful'),
-  (key: 'clap', icon: LucideIcons.partyPopper, color: C.teal, label: 'Congrats'),
+  (key: 'helpful', icon: LucideIcons.lightbulb, color: C.brown, label: 'Helpful'),
+  (key: 'congrats', icon: LucideIcons.partyPopper, color: C.teal, label: 'Congrats'),
 ];
 Reaction? reactionOf(String? k) => reactions.where((r) => r.key == k).firstOrNull;
 
@@ -70,7 +70,7 @@ class PostHead extends StatelessWidget {
               Muted(post.author.subtitle, lines: 1),
               InkWell(
                 onTap: post.placeId == null ? null : () => context.push('/${post.placeType}/${post.placeId}'),
-                child: Muted([if (post.pinned) 'Pinned post'.tr, post.placeName == null ? ago(post.at) : '{0} in {1}'.trf([ago(post.at), post.placeName])].join(', '), size: 13, lines: 1),
+                child: Muted([if (post.waiting) 'Waiting for a group admin'.tr, if (post.pinned) 'Pinned post'.tr, post.placeName == null ? ago(post.at) : '{0} in {1}'.trf([ago(post.at), post.placeName])].join(', '), size: 13, lines: 1),
               ),
             ]),
           ),
@@ -317,7 +317,7 @@ class _Notice extends StatelessWidget {
         color: const Color(0xFFFFF6E3),
         child: InkWell(
           onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.megaphone, size: 25, color: C.brown), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted('${post.author.name}, ${ago(post.at)}')]))])),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.megaphone, size: 25, color: C.brown), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted('${post.author.name}, ${ago(post.at)}'), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
         ),
       );
 }
@@ -330,7 +330,7 @@ class _Event extends StatelessWidget {
         color: Colors.white,
         child: InkWell(
           onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.calendar, size: 25, color: C.red), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(post.title, size: 18), Muted(post.text, size: 15), Muted(post.author.name)]))])),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.calendar, size: 25, color: C.red), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(post.title, size: 18), Muted(post.text, size: 15), Muted(post.author.name), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
         ),
       );
 }

@@ -63,6 +63,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   late int _seenBus;
+  int _seenId = 0;
   void _onBus() {
     final v = _bus.version('chat${widget.id}');
     if (v != _seenBus) {
@@ -97,9 +98,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final r = context.repos.chats;
     setState(() => _error = null);
     try {
-      final c = await r.one(widget.id), m = await r.messages(widget.id);
+      final c = await r.one(widget.id);
+      final (m, seen) = await r.messages(widget.id);
       if (!mounted) return;
-      setState(() { _chat = c; _messages..clear()..addAll(m); _older = true; });
+      setState(() { _chat = c; _messages..clear()..addAll(m); _older = true; _seenId = seen; });
       unawaited(r.read(widget.id).catchError((_) {}));
       _startPolling();
     } catch (e) {
@@ -113,7 +115,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _polling = true;
     final r = context.repos.chats;
     try {
-      final m = await r.messages(widget.id, afterId: _messages.lastOrNull?.id);
+      final (m, seen) = await r.messages(widget.id, afterId: _messages.lastOrNull?.id);
+      if (mounted && seen != _seenId) setState(() => _seenId = seen);
       if (mounted && m.isNotEmpty) {
         setState(() => _addNew(m));
         unawaited(r.read(widget.id).catchError((_) {}));
@@ -135,7 +138,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (!_older || _loadingOlder || _messages.isEmpty) return;
     _loadingOlder = true;
     try {
-      final m = await context.repos.chats.messages(widget.id, beforeId: _messages.first.id);
+      final (m, _) = await context.repos.chats.messages(widget.id, beforeId: _messages.first.id);
       if (mounted) setState(() { _messages.insertAll(0, m); _older = m.isNotEmpty; });
     } catch (_) {
     } finally {
@@ -164,16 +167,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _attach() async {
-    final kind = await showSheet<String>(context, (c) => Column(children: [MenuLine(LucideIcons.image, 'Photo'.tr, () => Navigator.pop(c, 'photo'), arrow: false), MenuLine(LucideIcons.video, 'Video, up to 1 GB'.tr, () => Navigator.pop(c, 'video'), arrow: false)]));
+    final mb = context.session.maxVideoMb;
+    final kind = await showSheet<String>(context, (c) => Column(children: [MenuLine(LucideIcons.image, 'Photo'.tr, () => Navigator.pop(c, 'photo'), arrow: false), MenuLine(LucideIcons.video, 'Video, up to {0}'.trf([sizeLimit(mb)]), () => Navigator.pop(c, 'video'), arrow: false)]));
     if (kind == null || !mounted) return;
     final f = kind == 'photo' ? await pickPhoto(context) : await pickVideo(context);
     if (f == null || !mounted) return;
     final r = context.repos;
     if (kind == 'photo') return _send(_Outgoing(() async => r.chats.send(widget.id, type: 'image', mediaId: (await r.media.send(f, 'image')).id), label: 'Photo'));
-    final up = VideoUpload(r.media);
+    final up = VideoUpload(r.media, maxBytes: mb * 1024 * 1024);
     _send(_Outgoing(() async {
       up.file == null ? await up.choose(f) : await up.resume();
-      if (up.stage == UploadStage.tooBig) throw ApiException('This video is over the 1 GB limit.', status: 422);
+      if (up.stage == UploadStage.tooBig) throw ApiException('This video is over the {0} limit.'.trf([sizeLimit(mb)]), status: 422);
       if (up.stage != UploadStage.ready) throw ApiException('The upload stopped. Try again.', status: 500);
       return r.chats.send(widget.id, type: 'video', mediaId: (await up.finish(title: '', description: '')).id);
     }, label: 'Video'));
@@ -227,7 +231,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           return Column(key: ValueKey(m.id), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             if (gap) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Muted(dayLabel(m.at), size: 13, align: TextAlign.center)),
                             _Bubble(m, mine: mine, showName: c.isGroup && !mine && first, group: c.isGroup),
-                            if (i == lastMine && _out.isEmpty && !c.isGroup) Padding(padding: const EdgeInsets.only(bottom: 4), child: Muted((m.seen || i < _messages.length - 1 ? 'Seen' : 'Sent').tr, size: 13, align: TextAlign.right)),
+                            if (i == lastMine && _out.isEmpty && !c.isGroup) Padding(padding: const EdgeInsets.only(bottom: 4), child: Muted((m.seen || m.id <= _seenId || i < _messages.length - 1 ? 'Seen' : 'Sent').tr, size: 13, align: TextAlign.right)),
                           ]);
                         },
                       ),

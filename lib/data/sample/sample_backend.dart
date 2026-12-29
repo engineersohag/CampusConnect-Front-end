@@ -194,6 +194,8 @@ class SampleBackend implements Transport {
       case 'GET groups/#/members': final g = _find(groups, n(1)); final r = g['roles'] as Map; const o = ['admin', 'moderator', 'member']; final ids = r.keys.toList()..sort((a, b) => o.indexOf(r[a]) - o.indexOf(r[b])); return _ok([for (final i in ids) {'user': _user(_find(users, i)), 'role': r[i]}]);
       case 'GET groups/#/requests': return _ok([for (final i in _find(groups, n(1))['asked'] as Set) _user(_find(users, i))]);
       case 'PUT groups/#/requests/#': final g = _find(groups, n(1)); (g['asked'] as Set).remove(n(3)); if (b['approve'] == true) { (g['roles'] as Map)[n(3)] = 'member'; g['members_count']++; } return {};
+      case 'GET groups/#/waiting': return _ok([for (final x in posts) if (x['group'] == n(1) && x['waiting'] == true) _post(x)]);
+      case 'PUT groups/#/waiting/#': final x = _find(posts, n(3)); b['approve'] == true ? x.remove('waiting') : posts.remove(x); return {};
       case 'POST groups/#/invite': return {};
       case 'GET groups/#/files': return _ok(seedFiles[n(1)] ?? []);
       // ---- communities
@@ -210,7 +212,7 @@ class SampleBackend implements Transport {
         chats.add(c);
         return _ok(_chat(c));
       case 'GET chats/#': return _ok(_chat(_find(chats, n(1))));
-      case 'GET chats/#/messages': final after = q['after_id'] as int?; return _ok([if (q['before_id'] == null) for (final m in _find(chats, n(1))['messages'] as List) if (after == null || (m['id'] as int) > after || ((m['id'] as int) == after)) if (m['id'] != after) _message(m)]);
+      case 'GET chats/#/messages': final after = q['after_id'] as int?; return _ok([if (q['before_id'] == null) for (final m in _find(chats, n(1))['messages'] as List) if (after == null || (m['id'] as int) > after || ((m['id'] as int) == after)) if (m['id'] != after) _message(m)], {'seen_id': (_find(chats, n(1))['messages'] as List).where((m) => m['by'] == uid && m['seen'] == true).fold<int>(0, (a, m) => max(a, m['id'] as int))});
       case 'POST chats/#/messages':
         final c = _find(chats, n(1)), m = _addMessage(c, b);
         if (autoReply && c['type'] == 'direct') _replyLater(c, uid);
@@ -294,7 +296,7 @@ class SampleBackend implements Transport {
 
   bool _isVideo(Json x) => (x['media'] as List).any((m) => m['type'] == 'video');
   Iterable<Json> _visible() {
-    final l = posts.where((x) => !(_hidden[_uid]?.contains(x['id']) ?? false) && !(_muted[_uid]?.contains(x['by']) ?? false)).toList();
+    final l = posts.where((x) => x['waiting'] != true && !(_hidden[_uid]?.contains(x['id']) ?? false) && !(_muted[_uid]?.contains(x['by']) ?? false)).toList();
     return l..sort((a, b) => (b['created_at'] as String).compareTo(a['created_at']));
   }
 
@@ -309,6 +311,7 @@ class SampleBackend implements Transport {
       'shared_post': x['shared'] == null || !posts.any((s) => s['id'] == x['shared']) ? null : _post(_find(posts, x['shared'])),
       'my_reaction': react[_uid], 'reactions_count': (x['base'] ?? 0) + react.length, 'comments_count': (x['base_comments'] ?? 0) + comments.where((k) => k['post'] == x['id']).length,
       'saved': _saved[_uid]?.contains(x['id']) ?? false, 'pinned': x['pinned'] == true,
+      'status': x['waiting'] == true ? 'waiting' : 'live', 'category': x['category'],
     };
   }
 
@@ -322,6 +325,8 @@ class SampleBackend implements Transport {
     final poll = b['poll'] as Map?;
     final x = <String, dynamic>{
       'id': id, 'by': _uid, 'text': b['text'] ?? '', 'created_at': _now, 'media': media, 'audience': b['audience'], 'group': b['group_id'], 'community': b['community_id'], 'shared': b['shared_post_id'],
+      'kind': const ['notice', 'event'].contains(b['category']) ? b['category'] : 'normal', 'title': b['title'] ?? '', 'category': b['category'],
+      if (b['group_id'] != null && _find(groups, b['group_id'])['approve_posts'] == true && !const ['admin', 'moderator'].contains(_role(_find(groups, b['group_id'])))) 'waiting': true,
       if (poll != null) 'poll': {'question': poll['question'], 'ends_at': DateTime.now().add(const Duration(days: 7)).toUtc().toIso8601String(), 'options': [for (final (i, t) in (poll['options'] as List).indexed) {'id': i + 1, 'text': t, 'votes': 0}]},
     };
     posts.add(x);
@@ -332,7 +337,7 @@ class SampleBackend implements Transport {
   Json _video(Json v) => {...v, 'author': _user(_find(users, v['by']))}..remove('by');
   String _role(Json g) => (g['roles'] as Map)[_uid] ?? '';
   Json _group(Json g) => {for (final e in g.entries) if (e.key != 'roles' && e.key != 'asked') e.key: e.value, 'membership': _role(g).isNotEmpty ? _role(g) : (g['asked'] as Set).contains(_uid) ? 'asked' : 'none', 'invite_url': '${AppConfig.shareBaseUrl}/group/${g['id']}'};
-  Json _community(Json c) => {...c, 'joined': (c['joined'] as Set).contains(_uid)};
+  Json _community(Json c) => {...c, 'joined': (c['joined'] as Set).contains(_uid), 'can_post': (c['joined'] as Set).contains(_uid), 'can_notice': (c['joined'] as Set).contains(_uid) && _me['role'] == 'teacher'};
 
   // ---- chat
   List<Json> _myChats() => chats.where((c) => (c['members'] as List).contains(_uid)).toList();

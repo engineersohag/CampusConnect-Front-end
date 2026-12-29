@@ -69,6 +69,9 @@ String ago(DateTime d, {bool short = false}) {
   return longDate(d);
 }
 
+/// A limit set in the admin panel, such as 1 GB or 500 MB.
+String sizeLimit(int mb) => mb % 1024 == 0 ? '{0} GB'.trf([mb ~/ 1024]) : '{0} MB'.trf([mb]);
+
 String dayLabel(DateTime d) {
   final n = DateTime.now(), days = DateTime(n.year, n.month, n.day).difference(DateTime(d.year, d.month, d.day)).inDays;
   return '${days == 0 ? 'Today'.tr : days == 1 ? 'Yesterday'.tr : longDate(d)}, ${clock(d)}';

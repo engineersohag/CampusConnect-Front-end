@@ -21,6 +21,14 @@ class AdService {
   static String get unit => defaultTargetPlatform == TargetPlatform.iOS ? AppConfig.adUnitIos : AppConfig.adUnitAndroid;
   static Completer<void>? _starting;
 
+  /// [rating]: the strongest ads allowed, set in the admin panel (G, PG, T or MA).
+  static Future<void> limit(String? rating) async {
+    if (!supported || rating == null) return;
+    try {
+      await MobileAds.instance.updateRequestConfiguration(RequestConfiguration(maxAdContentRating: rating));
+    } catch (_) {}
+  }
+
   static Future<void> start() async {
     if (!supported || _starting != null) return _starting?.future;
     _starting = Completer();
@@ -75,6 +83,7 @@ class _AdBoxState extends State<AdBox> with AutomaticKeepAliveClientMixin {
     final s = context.session;
     if (!AdService.supported || !AdService.allowed(s, widget.place)) return;
     await AdService.start();
+    await AdService.limit(s.ads['rating'] as String?);
     if (!AdService.ready || !await AdService.takeSlot(s.ads['max_per_day'] ?? 12) || !mounted) return;
     NativeTemplateTextStyle text(Color c, double size, {Color? bg}) => NativeTemplateTextStyle(textColor: c, backgroundColor: bg, size: size);
     final ad = _ad = NativeAd(

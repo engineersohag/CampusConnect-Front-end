@@ -386,6 +386,7 @@ class _PendingScreenState extends State<PendingScreen> {
             const Spacer(),
             Center(child: Container(width: 112, height: 112, decoration: BoxDecoration(shape: BoxShape.circle, color: no ? C.redTint : C.brownTint), child: Icon(no ? LucideIcons.circleAlert : LucideIcons.hourglass, size: 52, color: no ? C.red : C.brown))),
             H1((no ? 'Your card was not accepted' : 'An admin is checking your ID').tr, align: TextAlign.center),
+            if (no && me.reviewReason.isNotEmpty) Note(LucideIcons.messageSquareText, me.reviewReason, bg: C.redTint, fg: const Color(0xFF7D141B)),
             Text((no ? 'The photo may be unclear or the details did not match. Send a clear photo and we check again.' : 'You get an email and a notification as soon as it is approved.').tr, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: C.muted)),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

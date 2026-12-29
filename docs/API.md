@@ -1,12 +1,12 @@
 # Sutro API for Laravel
 
-The app already makes every call below. Build them under one base address, for example `https://api.example.com/api/v1`, then build the app with that address:
+The app makes every call below, and the Laravel project in the `campus-connect` repository answers them all under `/api/v1`. Build the app with the address of that server:
 
 ```
 flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1
 ```
 
-`lib/data/sample/sample_backend.dart` answers the same calls inside the app today, so it is a working example of each rule. `lib/data/repositories.dart` holds every call the app makes.
+`lib/data/sample/sample_backend.dart` answers the same calls inside the app, for the sample version and the tests. `lib/data/repositories.dart` holds every call the app makes.
 
 ## Rules for every call
 
@@ -57,7 +57,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | Call | Sends | Returns in `data` |
 |---|---|---|
 | `GET /meta` | nothing | `institutes`, `technologies`, `sessions`, `positions`, `districts` (lists of text) |
-| `GET /config` | nothing | `ads`: `enabled`, `max_per_day`, `places` (`feed`, `video`, `search`, `alumni`, `groups`), `feed_first_after`, `feed_every` |
+| `GET /config` | nothing | `ads`: `enabled`, `max_per_day`, `places` (`feed`, `video`, `search`, `alumni`, `groups`), `feed_first_after`, `feed_every`, `rating` (`G`, `PG`, `T`, `MA`). `login`: `google`, `email`, `roll` (true or false). `max_video_mb`, `max_photo_mb`, `story_hours`. The app uses its own defaults for anything missing |
 
 ## Posts
 
@@ -67,7 +67,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /users/{id}/posts` | `cursor` | Posts, paged |
 | `GET /groups/{id}/posts` | `cursor` | Posts, paged, pinned first |
 | `GET /communities/{id}/posts` | `category` (`notice`, `help`, `job`, `event`), `cursor` | Posts, paged |
-| `POST /posts` | `text`, `audience` (`everyone`, `institute`, `connections`), `media_ids`, `poll` (`question`, `options`), `shared_post_id`, `group_id`, `community_id` | Post |
+| `POST /posts` | `text`, `audience` (`everyone`, `institute`, `connections`), `media_ids`, `poll` (`question`, `options`), `shared_post_id`, `group_id`, `community_id`. In a community also `category` (`help`, `job`, `notice`, `event`) and `title` | Post. `status` is `waiting` when a group admin has to approve it first |
 | `GET /posts/{id}` | nothing | Post |
 | `DELETE /posts/{id}` | nothing | nothing |
 | `PUT /posts/{id}/reaction` | `type` or `null` to take it back | nothing |
@@ -85,7 +85,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 
 | Call | Sends | Returns in `data` |
 |---|---|---|
-| `GET /stories` | nothing | Story list items from the last 24 hours |
+| `GET /stories` | nothing | Story list items that are still live (`story_hours` in `/config`) |
 | `POST /stories` | `text`, `background`, `media_id` | nothing |
 | `POST /stories/{id}/seen` | nothing | nothing |
 | `PUT /stories/{id}/like` | `liked` | nothing |
@@ -119,6 +119,8 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /groups/{id}/members` | nothing | list of `user`, `role` (`admin`, `moderator`, `member`) |
 | `GET /groups/{id}/requests` | nothing | Users who asked to join |
 | `PUT /groups/{id}/requests/{userId}` | `approve` | nothing |
+| `GET /groups/{id}/waiting` | nothing | Posts that wait for a group admin, oldest first. Only for the group's admins and moderators |
+| `PUT /groups/{id}/waiting/{postId}` | `approve` | nothing. A refused post is deleted |
 | `POST /groups/{id}/invite` | `user_ids` | nothing |
 | `GET /groups/{id}/files` | nothing | list of `name`, `url`, `size` (bytes), `uploaded_by` |
 | `GET /communities` | `scope` (`joined` or `find`) | Communities |
@@ -133,7 +135,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /chats` | nothing | Chats, newest first |
 | `POST /chats` | `user_ids`, `name` | Chat. One id opens or reuses the private chat, more make a group chat |
 | `GET /chats/{id}` | nothing | Chat |
-| `GET /chats/{id}/messages` | `after_id` or `before_id` | Messages, oldest first |
+| `GET /chats/{id}/messages` | `after_id` or `before_id` | Messages, oldest first. `meta.seen_id` is the newest message someone else in the chat has read |
 | `POST /chats/{id}/messages` | `type`, `text`, `media_id`, `duration` | Message |
 | `POST /chats/{id}/read` | nothing | nothing |
 | `PUT /chats/{id}/mute` | `muted` | nothing |
@@ -156,8 +158,8 @@ An open chat asks for `after_id` every 4 seconds. When Laravel Reverb is ready, 
 
 | Call | Sends | Returns in `data` |
 |---|---|---|
-| `POST /media` | form data: `file`, `type` (`image` or `audio`) | `id`, `type`, `url` |
-| `POST /uploads` | `name`, `size` (bytes), `type: video` | `id`, `received: 0`. Answer 422 over 1 GB (1073741824) |
+| `POST /media` | form data: `file`, `type` (`image`, `audio` or `document`). A `document` is a card photo for an admin and is always private | `id`, `type`, `url` |
+| `POST /uploads` | `name`, `size` (bytes), `type: video` | `id`, `received: 0`. 422 over the limit from `/config` (1 GB unless an admin lowers it) |
 | `GET /uploads/{id}` | nothing | `id`, `received` |
 | `PUT /uploads/{id}` | `?offset=`, body is raw bytes (`application/octet-stream`, 4 MB at most) | `id`, `received` |
 | `POST /uploads/{id}/finish` | `title`, `description`, `duration` | `id`, `type: video`, `url`, `thumb_url`, `duration` |
@@ -222,6 +224,7 @@ Videos arrive in 4 MB pieces, so PHP's `upload_max_filesize` can stay small. Add
   "email_verified": true,
   "roll_verified": true,
   "review_status": "none",
+  "review_reason": null,
   "celebration": {
     "type": "semester",
     "semester": 5
@@ -230,7 +233,7 @@ Videos arrive in 4 MB pieces, so PHP's `upload_max_filesize` can stay small. Add
 }
 ```
 
-`review_status`: `none`, `pending`, `approved`, `rejected`. `celebration` is `null`, or one of `{"type":"semester","semester":5}`, `{"type":"alumni"}`, `{"type":"alumni_verified"}`; the app shows the animation once and then calls `POST /me/celebration/seen`.
+`review_status`: `none`, `pending`, `approved`, `rejected`. `review_reason` is what the admin wrote for a refused card. `celebration` is `null`, or one of `{"type":"semester","semester":5}`, `{"type":"alumni"}`, `{"type":"alumni_verified"}`; the app shows the animation once and then calls `POST /me/celebration/seen`.
 
 ### Post
 
@@ -264,11 +267,13 @@ Videos arrive in 4 MB pieces, so PHP's `upload_max_filesize` can stay small. Add
   "reactions_count": 184,
   "comments_count": 46,
   "saved": true,
-  "pinned": false
+  "pinned": false,
+  "status": "live",
+  "category": "job"
 }
 ```
 
-`kind`: `normal`, `notice`, `event`. `my_reaction`: `null`, `like`, `love`, `helpful`, `congrats`. `place` is `null` or a group or community. `shared_post` is `null` or a Post. A video inside `media` has all Video fields plus `"type":"video"`.
+`kind`: `normal`, `notice`, `event`. `my_reaction`: `null`, `like`, `love`, `helpful`, `congrats`. `place` is `null` or a group or community. `status`: `live`, or `waiting` until a group admin approves it. `category` is `null` outside communities. A notice or an event needs a teacher or someone who runs the community. `shared_post` is `null` or a Post. A video inside `media` has all Video fields plus `"type":"video"`.
 
 ### Poll (`post.poll`)
 
@@ -408,11 +413,14 @@ One item per member, my own first. `background` (`blue`, `gold`, `teal`) is used
   "cover_url": "https://cdn.example.com/campus.png",
   "members_count": 1640,
   "official": true,
-  "joined": true
+  "joined": true,
+  "status": "open",
+  "can_post": true,
+  "can_notice": false
 }
 ```
 
-`status` is `pending` until an admin approves it.
+`status` is `open`, or `pending` until an admin approves it.
 
 ### Chat
 
@@ -499,4 +507,4 @@ One item per member, my own first. `background` (`blue`, `gold`, `teal`) is used
 }
 ```
 
-`type`: `like`, `comment`, `mention`, `connection_request`, `connection_accepted`, `group_invite`, `share`, `semester`, `review`. `body` follows the actor's name, in the member's language. `link` is a path inside the app.
+`type`: `like`, `comment`, `mention`, `connection_request`, `connection_accepted`, `group_invite`, `group_request`, `group_post`, `share`, `semester`, `review`. `actor` is `null` for a message from the admins. `body` follows the actor's name, in the member's language. `link` is a path inside the app.

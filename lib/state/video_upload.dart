@@ -9,10 +9,10 @@ import '../data/repositories.dart';
 
 enum UploadStage { empty, tooBig, uploading, paused, failed, ready }
 
-/// Sends a video of up to 1 GB in 4 MB pieces. After a pause or a lost
+/// Sends a big video in 4 MB pieces. After a pause or a lost
 /// connection it asks the server how much arrived and continues from there.
 class VideoUpload extends ChangeNotifier {
-  VideoUpload(this._repo, {this.maxBytes = AppConfig.maxVideoBytes, this.pieceBytes = AppConfig.uploadChunkBytes});
+  VideoUpload(this._repo, {required this.maxBytes, this.pieceBytes = AppConfig.uploadChunkBytes});
   final MediaRepo _repo;
   final int maxBytes, pieceBytes;
 

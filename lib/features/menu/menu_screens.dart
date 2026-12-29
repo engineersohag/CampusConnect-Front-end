@@ -205,7 +205,7 @@ class HelpScreen extends StatelessWidget {
               ('When does my semester badge change?', 'By itself, every six months, on the date set by the admins.'),
               ('My roll number does not match. What now?', 'Send a photo of your ID card from the roll page. An admin checks it, usually within 24 hours.'),
               ('How do alumni get the verified badge?', 'Open your profile, tap Verify, and send your roll number and one card photo.'),
-              ('How big can a video be?', 'Up to 1 GB, in MP4 or MOV. If your internet drops, the upload continues later.'),
+              ('How big can a video be?', 'You see the limit where you choose the video. MP4 and MOV work. If your internet drops, the upload continues later.'),
             ])
               Padding(padding: const EdgeInsets.only(top: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(q.tr), Text(a.tr, style: const TextStyle(fontSize: 15, color: C.muted))])),
           ]),

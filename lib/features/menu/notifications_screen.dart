@@ -23,6 +23,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         'mention' => (LucideIcons.atSign, C.brown),
         'connection_request' || 'connection_accepted' => (LucideIcons.userPlus, C.teal),
         'group_invite' => (LucideIcons.calendar, C.red),
+        'group_request' => (LucideIcons.userPlus, C.teal),
+        'group_post' => (LucideIcons.fileCheck, C.brown),
+        'review' => (LucideIcons.shieldCheck, C.navy),
         'share' => (LucideIcons.share2, C.teal),
         _ => (LucideIcons.bell, C.navy),
       };
@@ -95,8 +98,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text.rich(
                   TextSpan(children: [
-                    TextSpan(text: semester ? 'Congratulations!'.tr : n.actor?.name ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    TextSpan(text: ' ${semester ? 'You are in the {0} semester. See your new badge'.trf([ordinal(n.semester ?? 1)]) : n.body.tr}'),
+                    TextSpan(text: semester ? '${'Congratulations!'.tr} ' : n.actor == null ? '' : '${n.actor!.name} ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(text: semester ? 'You are in the {0} semester. See your new badge'.trf([ordinal(n.semester ?? 1)]) : n.body.tr),
                   ]),
                   style: const TextStyle(fontSize: 15, height: 1.4),
                 ),

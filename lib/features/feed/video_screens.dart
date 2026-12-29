@@ -32,7 +32,7 @@ class VideoUploadScreen extends StatefulWidget {
 }
 
 class _VideoUploadScreenState extends State<VideoUploadScreen> {
-  late final _up = VideoUpload(context.repos.media);
+  late final _up = VideoUpload(context.repos.media, maxBytes: context.session.maxVideoMb * 1024 * 1024);
   late final _title = TextEditingController(), _about = TextEditingController(text: widget.args.text);
   VideoPlayerController? _preview;
 
@@ -70,10 +70,10 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
     final r = context.repos, bus = context.bus, go = GoRouter.of(context), a = widget.args;
     if (_title.text.trim().isEmpty) return context.toast('Write a title for your video.'.tr);
     final m = await _up.finish(title: _title.text.trim(), description: _about.text.trim(), duration: _preview?.value.duration.inSeconds ?? 0);
-    await r.posts.create({'text': _about.text.trim().isEmpty ? _title.text.trim() : _about.text.trim(), 'audience': 'everyone', 'media_ids': [m.id], 'group_id': ?a.groupId, 'community_id': ?a.communityId});
+    final p = await r.posts.create({'text': _about.text.trim().isEmpty ? _title.text.trim() : _about.text.trim(), 'audience': 'everyone', 'media_ids': [m.id], 'group_id': ?a.groupId, 'community_id': ?a.communityId, 'category': ?a.category});
     bus.bump('posts');
     if (!mounted) return;
-    context.toast('Your video is live'.tr);
+    context.toast((p.waiting ? 'Sent. A group admin checks it first.' : 'Your video is live').tr);
     a.groupId == null && a.communityId == null ? go.go('/home') : context.back();
   }
 
@@ -91,7 +91,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
               SizedBox(
                 height: 220,
                 child: _up.stage == UploadStage.empty
-                    ? Material(color: C.tint, child: InkWell(onTap: _choose, child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 6, children: [const Icon(LucideIcons.video, size: 42, color: C.blue), Text('Choose a video'.tr, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)), Muted('MP4 or MOV, up to 1 GB'.tr)])))
+                    ? Material(color: C.tint, child: InkWell(onTap: _choose, child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 6, children: [const Icon(LucideIcons.video, size: 42, color: C.blue), Text('Choose a video'.tr, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)), Muted('MP4 or MOV, up to {0}'.trf([sizeLimit(context.session.maxVideoMb)]))])))
                     : Container(
                         color: const Color(0xFF0A1420),
                         alignment: Alignment.center,
@@ -120,7 +120,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(color: C.redTint, borderRadius: BorderRadius.circular(8)),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [Bold('This video is {0}. The limit is 1 GB.'.trf([fileSize(_up.size)]), color: const Color(0xFF7D141B)), Text('Trim it or choose a lower quality file.'.tr, style: const TextStyle(fontSize: 15, color: Color(0xFF7D141B))), SButton.small('Choose another video'.tr, _choose, kind: Btn.danger)]),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [Bold('This video is {0}. The limit is {1}.'.trf([fileSize(_up.size), sizeLimit(context.session.maxVideoMb)]), color: const Color(0xFF7D141B)), Text('Trim it or choose a lower quality file.'.tr, style: const TextStyle(fontSize: 15, color: Color(0xFF7D141B))), SButton.small('Choose another video'.tr, _choose, kind: Btn.danger)]),
                         ),
                       ],
                     UploadStage.ready => [Note(LucideIcons.circleCheck, 'Video is ready to post'.tr, bg: C.tealTint, fg: C.tealInk)],

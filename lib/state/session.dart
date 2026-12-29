@@ -37,8 +37,14 @@ class Session extends ChangeNotifier {
   Me? me;
   MetaLists lists = MetaLists(const {});
   Json settings = const {};
-  Json ads = const {};
+  Json config = const {};
   int unreadNotices = 0, unreadChats = 0;
+
+  /// Switches from the admin panel. A missing one keeps the app's own default.
+  Json get ads => Map<String, dynamic>.from(config['ads'] as Map? ?? const {});
+  bool loginWith(String way) => (config['login'] as Map?)?[way] != false;
+  int get maxVideoMb => config['max_video_mb'] as int? ?? AppConfig.maxVideoBytes ~/ (1024 * 1024);
+  int get storyHours => config['story_hours'] as int? ?? 24;
 
   /// Set while someone without an account finishes a Google sign up.
   String? googleToken, googleName, googleEmail;
@@ -49,8 +55,8 @@ class Session extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     Lang.code.value = prefs.getString('lang') ?? 'en';
     try {
+      config = await repos.auth.config();
       lists = await repos.auth.lists();
-      ads = Map<String, dynamic>.from((await repos.auth.config())['ads'] as Map? ?? const {});
     } catch (_) {
       // Pick lists load again when sign up opens; ads simply stay off.
     }

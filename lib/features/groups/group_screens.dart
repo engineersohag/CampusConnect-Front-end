@@ -14,6 +14,7 @@ import '../ads/ads.dart';
 import '../auth/verify_screens.dart' show DashedBorder, localUrl;
 import '../feed/create_post.dart';
 import '../feed/home_screen.dart';
+import '../feed/post_card.dart' show SharedPost;
 import '../feed/post_feed.dart';
 
 /// Group or community in a list.
@@ -303,6 +304,30 @@ class GroupManageScreen extends StatelessWidget {
                               ])),
                           ]),
                         ),
+                ),
+                Loader<List<Post>>(
+                  load: () => repo.waiting(id),
+                  topics: ['group$id'],
+                  builder: (context, l, _) {
+                    Future<void> answer(Post p, bool yes) async {
+                      await repo.answerPost(id, p.id, yes);
+                      bus..bump('group$id')..bump('posts');
+                    }
+                    if (l.isEmpty) return const SizedBox();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Section(title: l.length == 1 ? '1 post waits for you'.tr : '{0} posts wait for you'.trf([l.length]), children: [
+                        for (final p in l)
+                          Column(key: ValueKey(p.id), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            SharedPost(p),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              child: Row(spacing: 10, children: [AsyncButton('Approve'.tr, () => answer(p, true), small: true), AsyncButton('Refuse'.tr, () => answer(p, false), small: true, kind: Btn.plain)]),
+                            ),
+                          ]),
+                      ]),
+                    );
+                  },
                 ),
                 Section(title: 'Rules'.tr, children: [
                   gap8,
