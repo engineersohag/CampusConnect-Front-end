@@ -5,10 +5,18 @@ import 'strings_bn.dart';
 class Lang {
   static final code = ValueNotifier<String>('en');
   static bool get bn => code.value == 'bn';
+
+  /// Texts without a Bangla version that were shown. Only filled in debug builds, for the tests.
+  static final missing = <String>{};
+  static String _lookup(String en) {
+    final t = stringsBn[en];
+    assert(t != null || en.isEmpty || missing.add(en) || true);
+    return t ?? en;
+  }
 }
 
 extension Tr on String {
-  String get tr => Lang.bn ? (stringsBn[this] ?? this) : this;
+  String get tr => Lang.bn ? Lang._lookup(this) : this;
 
   /// Fills {0}, {1}... after translating.
   String trf(List<Object?> a) {

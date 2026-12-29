@@ -37,7 +37,7 @@ class TestApp {
 }
 
 /// Opens the app at [at], logged in as [user] (null: logged out).
-Future<TestApp> openApp(WidgetTester t, {int? user, String at = '/', String lang = 'en', Size size = const Size(390, 844), double text = 1, bool party = false}) async {
+Future<TestApp> openApp(WidgetTester t, {int? user, String at = '/', String lang = 'en', Size size = const Size(390, 844), double text = 1, bool party = false, Map<String, dynamic> change = const {}}) async {
   SharedPreferences.setMockInitialValues({'lang': lang});
   Lang.code.value = lang;
   t.view.physicalSize = size;
@@ -50,6 +50,7 @@ Future<TestApp> openApp(WidgetTester t, {int? user, String at = '/', String lang
   });
   final backend = SampleBackend(delay: Duration.zero, autoReply: false);
   if (!party) backend.users.first['celebration'] = null;
+  if (user != null) backend.users.firstWhere((u) => u['id'] == user).addAll(change);
   final store = MemoryStore(user == null ? null : 'sample-$user');
   final session = Session(Repos(ApiClient(backend)), store: store);
   await session.boot();

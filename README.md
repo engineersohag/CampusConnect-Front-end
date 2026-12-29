@@ -1,3 +1,66 @@
-# sutro
+# Sutro (সূত্র)
 
-A new Flutter project.
+The app that connects polytechnic students, teachers and alumni in Bangladesh. Flutter, for Android and iOS. The Laravel API lives in the `campus-connect` repository.
+
+## Run it
+
+Needs Flutter 3.50.4 or newer.
+
+```
+flutter pub get
+flutter run
+```
+
+Without an API address the app runs on sample data that lives inside the app. Changes last until you close it. On the login page, tap Student, Alumni or Teacher to enter. In sample mode any 6 digit code works, except 000000.
+
+## Connect the live API
+
+1. Build the calls in [docs/API.md](docs/API.md) in Laravel.
+2. Give the app the address. Nothing else changes, no screen has to be touched:
+
+```
+flutter run --dart-define=API_BASE_URL=https://api.example.com/api/v1
+```
+
+The sample buttons disappear by themselves when an address is set.
+
+| Setting (`--dart-define=`) | What it is |
+|---|---|
+| `API_BASE_URL` | Laravel API address. Empty means sample data |
+| `GOOGLE_SERVER_CLIENT_ID` | Web client id from Google Cloud, for Google login |
+| `SHARE_BASE_URL` | Website address used in copied links |
+| `AD_UNIT_ANDROID`, `AD_UNIT_IOS` | Native ad unit ids from AdMob. Google's test ads show until you set them |
+
+## Get an APK
+
+GitHub builds one for every pull request: **Actions > App > newest run > sutro-apk**. To build one for the live API, open **Actions > App > Run workflow** and type the API address. On your own computer: `flutter build apk --release`.
+
+## Before Google Play
+
+1. Make a signing key and create `android/key.properties`. Git ignores this file; never commit it or the key.
+
+```
+storeFile=../sutro.jks
+storePassword=...
+keyAlias=sutro
+keyPassword=...
+ADMOB_APP_ID=ca-app-pub-...~...
+```
+
+2. Set the real ad units and the Google client id with `--dart-define`.
+3. For Google login, add the app id `com.campusconnect.sutro` and the SHA-1 of the signing key in Google Cloud.
+4. For iOS, change `GADApplicationIdentifier` in `ios/Runner/Info.plist`, add the Google login URL scheme there, and build on a Mac.
+5. Build with `flutter build appbundle --release`.
+
+## Where things are
+
+| Folder | What is in it |
+|---|---|
+| `lib/core` | Settings, colours, languages. Bangla text is in `strings_bn.dart` |
+| `lib/data` | Models, every API call (`repositories.dart`), and the sample backend |
+| `lib/state` | Login session, shared posts, video upload |
+| `lib/widgets` | Parts used on many screens |
+| `lib/features` | The screens, by topic |
+| `test` | `flutter test` opens every screen on small phones in both languages |
+
+The font is Anek Bangla, under the SIL Open Font License (`assets/fonts/OFL.txt`).
