@@ -5,10 +5,17 @@ import '../data/repositories.dart';
 /// Tells open screens that something changed: bus.bump('groups').
 class DataBus extends ChangeNotifier {
   final _v = <String, int>{};
+  bool _closed = false;
   int version(String topic) => _v[topic] ?? 0;
   void bump(String topic) {
     _v[topic] = version(topic) + 1;
-    notifyListeners();
+    if (!_closed) notifyListeners(); // A screen may finish its work while the app closes.
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
   }
 }
 

@@ -57,11 +57,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _scroll.addListener(() {
       if (_scroll.hasClients && _scroll.position.extentAfter < 200) _loadOlder();
     });
+    _seenBus = _bus.version('chat${widget.id}');
     _bus.addListener(_onBus);
     _load();
   }
 
-  late int _seenBus = _bus.version('chat${widget.id}');
+  late int _seenBus;
   void _onBus() {
     final v = _bus.version('chat${widget.id}');
     if (v != _seenBus) {

@@ -591,12 +591,13 @@ class _LoaderState<T> extends State<Loader<T>> {
   bool _has = false;
   int _run = 0;
   late final DataBus _bus = context.bus;
-  late int _seen = _sum();
+  late int _seen;
   int _sum() => widget.topics.fold(0, (a, t) => a + _bus.version(t));
 
   @override
   void initState() {
     super.initState();
+    _seen = _sum(); // Read now: a lazy value would already hold the first change.
     _bus.addListener(_changed);
     _load();
   }

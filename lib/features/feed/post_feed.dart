@@ -29,11 +29,12 @@ class _PostFeedState extends State<PostFeed> {
   bool _loading = false, _first = true;
   int _run = 0;
   late final DataBus _bus = context.bus;
-  late int _seen = _bus.version('posts');
+  late int _seen;
 
   @override
   void initState() {
     super.initState();
+    _seen = _bus.version('posts');
     _bus.addListener(_changed);
     _load();
   }
