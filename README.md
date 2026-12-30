@@ -33,7 +33,7 @@ The sample buttons disappear by themselves when an address is set.
 
 ## Get an APK
 
-GitHub builds one for every pull request: **Actions > App > newest run > sutro-apk**. It uses the live server, https://sutro.sohagops.com. To change that, open **Settings > Secrets and variables > Actions > Variables** and add `API_BASE_URL`, `SHARE_BASE_URL`, `GOOGLE_SERVER_CLIENT_ID` and `AD_UNIT_ANDROID` (leave out what you do not have yet), then run the workflow again. Or open **Actions > App > Run workflow** and type another API address. On your own computer: `flutter build apk --release`.
+The newest one from `main` is on the **Releases** page as `sutro.apk`. GitHub also builds one for every pull request (**Actions > App > newest run > sutro-apk**) and opens each on Android 10, 12 and 15. It uses the live server, https://sutro.sohagops.com. To change that, open **Settings > Secrets and variables > Actions > Variables** and add `API_BASE_URL`, `SHARE_BASE_URL`, `GOOGLE_SERVER_CLIENT_ID` and `AD_UNIT_ANDROID` (leave out what you do not have yet), then run the workflow again. Or open **Actions > App > Run workflow** and type another API address. On your own computer: `flutter build apk --release`.
 
 ## Before Google Play
 

@@ -90,3 +90,23 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash tool/phone_check.sh app-release.apk
+
+  # Puts the checked APK on the Releases page as one direct .apk file, always the newest one.
+  release:
+    needs: [check, phone]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: sutro-apk
+      - run: |
+          mv app-release.apk sutro.apk
+          gh release delete test-apk --yes --cleanup-tag || true
+          gh release create test-apk sutro.apk --prerelease --target "$GITHUB_SHA" --title "Newest test APK" --notes "Built from $GITHUB_SHA and opened on Android 10, 12 and 15."
