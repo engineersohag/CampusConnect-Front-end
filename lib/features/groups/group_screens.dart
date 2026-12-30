@@ -111,7 +111,7 @@ class _GroupScreenState extends State<GroupScreen> {
         value: darkBars,
         child: Scaffold(
           backgroundColor: C.grey,
-          body: Loader<Group>(
+          body: StatusShade(cover: 130, child: Loader<Group>(
             load: () => context.repos.groups.one(widget.id),
             topics: ['group${widget.id}'],
             waiting: const Center(child: Busy()),
@@ -165,7 +165,7 @@ class _GroupScreenState extends State<GroupScreen> {
                   ),
               ]);
             },
-          ),
+          )),
         ),
       );
 }

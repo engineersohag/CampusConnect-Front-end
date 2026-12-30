@@ -88,7 +88,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         value: darkBars,
         child: Scaffold(
           backgroundColor: C.grey,
-          body: Loader<Community>(
+          body: StatusShade(cover: 150, child: Loader<Community>(
             load: () => context.repos.communities.one(widget.id),
             topics: ['community${widget.id}'],
             waiting: const Center(child: Busy()),
@@ -122,7 +122,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 ],
               );
             },
-          ),
+          )),
         ),
       );
 }

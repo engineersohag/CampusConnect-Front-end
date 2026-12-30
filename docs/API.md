@@ -64,7 +64,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | Call | Sends | Returns in `data` |
 |---|---|---|
 | `GET /feed` | `cursor` | Posts, paged |
-| `GET /users/{id}/posts` | `cursor` | Posts, paged |
+| `GET /users/{id}/posts` | `cursor` | Posts, paged. Without what they wrote in groups and communities |
 | `GET /groups/{id}/posts` | `cursor` | Posts, paged, pinned first |
 | `GET /communities/{id}/posts` | `category` (`notice`, `help`, `job`, `event`), `cursor` | Posts, paged |
 | `POST /posts` | `text`, `audience` (`everyone`, `institute`, `connections`), `media_ids`, `poll` (`question`, `options`), `shared_post_id`, `group_id`, `community_id`. In a community also `category` (`help`, `job`, `notice`, `event`) and `title` | Post. `status` is `waiting` when a group admin has to approve it first |
