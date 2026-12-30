@@ -35,6 +35,8 @@ class MenuScreen extends StatelessWidget {
           MenuLine(LucideIcons.graduationCap, 'Alumni directory'.tr, () => context.push('/alumni')),
           MenuLine(LucideIcons.messagesSquare, 'Groups'.tr, () => context.go('/groups')),
           MenuLine(LucideIcons.building2, 'Communities'.tr, () => context.push('/communities')),
+          MenuLine(LucideIcons.squarePlay, 'Videos'.tr, () => context.push('/videos')),
+          MenuLine(LucideIcons.calendarDays, 'Events'.tr, () => context.push('/events')),
           MenuLine(LucideIcons.messageCircle, 'Chats'.tr, () => context.push('/chats')),
           MenuLine(LucideIcons.award, 'Badges'.tr, () => context.push('/badges')),
           MenuLine(LucideIcons.bookmark, 'Saved posts'.tr, () => context.push('/saved')),
@@ -127,7 +129,7 @@ class SettingsScreen extends StatelessWidget {
         gap8,
         Section(title: 'Notifications'.tr, children: [set('notify_messages', 'Messages'), set('notify_comments', 'Comments and mentions'), set('notify_groups', 'Every group post')]),
         gap8,
-        Section(title: 'Privacy and data'.tr, children: [set('only_connections_message', 'Only connections can message me'), set('video_wifi_only', 'Play videos on Wi-Fi only')]),
+        Section(title: 'Privacy and data'.tr, children: [set('only_connections_message', 'Only connections can message me'), set('video_wifi_only', 'Play videos on Wi-Fi only'), MenuLine(LucideIcons.ban, 'Blocked people'.tr, () => context.push('/blocked'))]),
         gap8,
         Section(title: 'Ads'.tr, children: [set('personal_ads', 'Ads picked for me', sub: 'When this is off you still see a few ads, but Google does not use your interests.')]),
         gap8,
@@ -143,6 +145,32 @@ class SettingsScreen extends StatelessWidget {
       ]),
     );
   }
+}
+
+class BlockedScreen extends StatelessWidget {
+  const BlockedScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: C.grey,
+        appBar: TopBar('Blocked people'.tr),
+        body: Loader<List<User>>(
+          load: () => context.repos.people.blocked(),
+          builder: (context, l, reload) => l.isEmpty
+              ? EmptyState(LucideIcons.ban, 'You have not blocked anyone'.tr, sub: 'To block someone, open their profile and tap the three dots.'.tr)
+              : ListView(children: [
+                  gap8,
+                  Section(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), children: [
+                    for (final u in l)
+                      PersonRow(u, key: ValueKey(u.id), link: false, trailing: AsyncButton('Unblock'.tr, () async {
+                        final bus = context.bus;
+                        await context.repos.people.block(u.id, false);
+                        bus..bump('posts')..bump('network');
+                        await reload();
+                      }, small: true, kind: Btn.outline)),
+                  ]),
+                ]),
+        ),
+      );
 }
 
 /// Same steps as "Forgot password": a code goes to the member's email.

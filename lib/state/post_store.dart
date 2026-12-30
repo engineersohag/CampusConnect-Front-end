@@ -66,8 +66,11 @@ class PostStore extends ChangeNotifier {
 
   Future<void> vote(int id, int option) async => put([await _repo.vote(id, option)]);
 
-  Future<Post> edit(int id, String text, {String? title}) async {
-    final p = await _repo.edit(id, text, title: title);
+  Future<void> pin(int id, bool on) async => put([await _repo.pin(id, on)]);
+  Future<void> answerEvent(int id, String? answer) async => put([await _repo.answerEvent(id, answer)]);
+
+  Future<Post> edit(int id, String text, {String? title, DateTime? eventAt, String? eventPlace}) async {
+    final p = await _repo.edit(id, text, title: title, eventAt: eventAt, eventPlace: eventPlace);
     put([p]);
     return p;
   }

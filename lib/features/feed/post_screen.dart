@@ -89,6 +89,11 @@ class _PostScreenState extends State<PostScreen> {
     });
   }
 
+  void _edit(Comment c) => showSheet<void>(context, (s) => _EditComment(c.text, (t) async {
+        final n = await context.repos.posts.editComment(c.id, t);
+        if (mounted) setState(() { final i = _comments!.indexWhere((x) => x.id == c.id); if (i >= 0) _comments![i] = n; });
+      }));
+
   void _options(Comment c) {
     final me = context.session.me?.id, mine = c.author.id == me || context.posts[widget.id]?.author.id == me;
     showSheet<void>(
@@ -99,6 +104,11 @@ class _PostScreenState extends State<PostScreen> {
           Clipboard.setData(ClipboardData(text: c.text));
           context.toast('Text copied'.tr);
         }, arrow: false),
+        if (c.author.id == me)
+          MenuLine(LucideIcons.pencil, 'Edit comment'.tr, () {
+            Navigator.pop(s);
+            _edit(c);
+          }, arrow: false),
         if (mine)
           MenuLine(LucideIcons.trash2, 'Delete comment'.tr, () async {
             Navigator.pop(s);
@@ -137,7 +147,7 @@ class _PostScreenState extends State<PostScreen> {
               ]),
             )),
             Row(children: [
-              Padding(padding: const EdgeInsets.only(left: 4), child: Muted(ago(c.at, short: true))),
+              Padding(padding: const EdgeInsets.only(left: 4), child: Muted(c.edited ? '${ago(c.at, short: true)}, ${'Edited'.tr}' : ago(c.at, short: true))),
               b(c.liked ? 'Liked'.tr : 'Like'.tr, c.liked ? C.blue : C.muted, () => _like(i)),
               b('Reply'.tr, C.muted, () { setState(() => _replyTo = c); _focus.requestFocus(); }),
               if (c.likes > 0) ...[Icon(LucideIcons.thumbsUp, size: 13, color: C.blue), const SizedBox(width: 4), Muted(num_(c.likes))],
@@ -202,6 +212,36 @@ class _PostScreenState extends State<PostScreen> {
             ]),
     );
   }
+}
+
+class _EditComment extends StatefulWidget {
+  const _EditComment(this.text, this.save);
+  final String text;
+  final Future<void> Function(String) save;
+  @override
+  State<_EditComment> createState() => _EditCommentState();
+}
+
+class _EditCommentState extends State<_EditComment> {
+  late final _text = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: [
+        H2('Edit comment'.tr),
+        RoundInput(_text, 'Write a comment'.tr),
+        AsyncButton('Save'.tr, () async {
+          final t = _text.text.trim();
+          if (t.isEmpty) return;
+          if (t != widget.text) await widget.save(t);
+          if (context.mounted) Navigator.pop(context);
+        }),
+      ]);
 }
 
 /// Rounded text box for comments and messages. Grows up to five lines.

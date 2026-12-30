@@ -12,6 +12,7 @@ import '../feed/create_post.dart';
 import '../feed/post_feed.dart';
 import '../shell.dart';
 import 'group_screens.dart';
+import 'place_tools.dart';
 
 class CommunitiesScreen extends StatefulWidget {
   const CommunitiesScreen({super.key});
@@ -83,6 +84,13 @@ class CommunityScreen extends StatefulWidget {
 
 class _CommunityScreenState extends State<CommunityScreen> {
   String _cat = 'all';
+
+  Future<void> _save(int id, Json change) async {
+    final bus = context.bus;
+    await context.repos.communities.update(id, change);
+    bus..bump('community$id')..bump('communities');
+  }
+
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: pageBars,
@@ -93,19 +101,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
             topics: ['community${widget.id}'],
             waiting: const Center(child: Busy()),
             builder: (context, c, reload) {
-              final top = MediaQuery.paddingOf(context).top;
               return PostFeed(
                 '/communities/${c.id}/posts',
                 query: _cat == 'all' ? null : {'category': _cat},
                 onRefresh: reload,
                 empty: c.pending ? 'Posting opens after an admin approves this community' : 'No posts here yet',
                 header: [
-                  SizedBox(
-                    height: 150 + top,
-                    child: Stack(fit: StackFit.expand, children: [
-                      c.cover == null ? Container(decoration: const BoxDecoration(gradient: C.night)) : AppImage(c.cover),
-                      Positioned(left: 8, top: top + 6, child: IconBtn(LucideIcons.arrowLeft, 'Back', () => context.back(), color: Colors.white, bg: C.scrim)),
-                    ]),
+                  PlaceCover(
+                    cover: c.cover,
+                    height: 150,
+                    manages: c.manages,
+                    onSave: (x) => _save(c.id, {'cover_id': x}),
+                    trailing: c.manages ? IconBtn(LucideIcons.pencil, 'Edit description', () => editPlace(context, about: c.about, aboutNeeded: true, save: (d) => _save(c.id, d)), color: Colors.white, bg: C.scrim) : null,
                   ),
                   Section(children: [
                     Row(spacing: 8, children: [Flexible(child: H1(c.name, size: 22)), if (c.official) const VerifiedTick(size: 20)]),

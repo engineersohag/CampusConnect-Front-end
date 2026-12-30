@@ -16,6 +16,7 @@ import '../feed/create_post.dart';
 import '../feed/home_screen.dart';
 import '../feed/post_card.dart' show SharedPost;
 import '../feed/post_feed.dart';
+import 'place_tools.dart';
 
 /// Group or community in a list.
 class PlaceRow extends StatelessWidget {
@@ -116,16 +117,15 @@ class _GroupScreenState extends State<GroupScreen> {
             topics: ['group${widget.id}'],
             waiting: const Center(child: Busy()),
             builder: (context, g, reload) {
-              final top = MediaQuery.paddingOf(context).top, args = CreateArgs(groupId: g.id, placeName: g.name);
+              final args = CreateArgs(groupId: g.id, placeName: g.name);
               final canSee = g.joined || g.privacy == 'public';
               final header = <Widget>[
-                SizedBox(
-                  height: 130 + top,
-                  child: Stack(fit: StackFit.expand, children: [
-                    g.cover == null ? Container(decoration: const BoxDecoration(gradient: C.night)) : AppImage(g.cover),
-                    Positioned(left: 8, top: top + 6, child: IconBtn(LucideIcons.arrowLeft, 'Back', () => context.back(), color: Colors.white, bg: C.scrim)),
-                    if (g.joined) Positioned(right: 8, top: top + 6, child: IconBtn(LucideIcons.settings, g.manages ? 'Manage group' : 'Group settings', () => context.push('/group/${g.id}/manage'), color: Colors.white, bg: C.scrim)),
-                  ]),
+                PlaceCover(
+                  cover: g.cover,
+                  height: 130,
+                  manages: g.manages,
+                  onSave: (id) => saveGroup(context, g.id, {'cover_id': id}),
+                  trailing: g.joined ? IconBtn(LucideIcons.settings, g.manages ? 'Manage group' : 'Group settings', () => context.push('/group/${g.id}/manage'), color: Colors.white, bg: C.scrim) : null,
                 ),
                 Section(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: [
                   H1(g.name, size: 22),
@@ -160,14 +160,22 @@ class _GroupScreenState extends State<GroupScreen> {
                 else
                   Loader<List<GroupMember>>(
                     key: const ValueKey('members'),
+                    topics: ['group${widget.id}'],
                     load: () => context.repos.groups.members(g.id),
-                    builder: (context, l, _) => Section(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), children: [for (final m in l) PersonRow(m.user, sub: roleText(m))]),
+                    builder: (context, l, _) => Section(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), children: [for (final m in l) GroupPerson(g, m, key: ValueKey(m.user.id), sub: roleText(m))]),
                   ),
               ]);
             },
           )),
         ),
       );
+}
+
+/// Saves a change and refreshes the group everywhere.
+Future<void> saveGroup(BuildContext context, int id, Json change) async {
+  final bus = context.bus;
+  await context.repos.groups.update(id, change);
+  bus..bump('group$id')..bump('groups');
 }
 
 String roleText(GroupMember m) => switch (m.role) { 'admin' => 'Group admin'.tr, 'moderator' => 'Moderator'.tr, _ => m.user.subtitle };
@@ -329,6 +337,22 @@ class GroupManageScreen extends StatelessWidget {
                     );
                   },
                 ),
+                Section(title: 'Group page'.tr, children: [
+                  gap8,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      height: 120,
+                      child: Stack(fit: StackFit.expand, children: [
+                        g.cover == null ? Container(decoration: const BoxDecoration(gradient: C.night)) : AppImage(g.cover, label: 'Cover photo'.tr),
+                        Positioned(right: 8, bottom: 8, child: CoverButton(hasCover: g.cover != null, onSave: (x) => saveGroup(context, id, {'cover_id': x}))),
+                      ]),
+                    ),
+                  ),
+                  gap8,
+                  MenuLine(LucideIcons.pencil, 'Edit name and description'.tr, () => editPlace(context, name: g.name, about: g.about, save: (d) => saveGroup(context, id, d)), sub: g.name),
+                ]),
+                gap8,
                 Section(title: 'Rules'.tr, children: [
                   gap8,
                   SwitchLine('Admins approve each post'.tr, g.approvePosts, (v) => rule('approve_posts', v), sub: 'Posts wait until you check them'.tr, bold: true),
@@ -340,7 +364,7 @@ class GroupManageScreen extends StatelessWidget {
               Loader<List<GroupMember>>(
                 load: () => repo.members(id),
                 topics: ['group$id'],
-                builder: (context, l, _) => Section(title: 'Group team'.tr, trailing: LinkText('Add'.tr, () => inviteToGroup(context, g)), children: [for (final m in l) if (m.role != 'member') PersonRow(m.user, sub: roleText(m))]),
+                builder: (context, l, _) => Section(title: 'Group team'.tr, trailing: LinkText('Add'.tr, () => inviteToGroup(context, g)), children: [for (final m in l) if (m.role != 'member') GroupPerson(g, m, key: ValueKey(m.user.id), sub: roleText(m)), if (g.membership == 'admin') Padding(padding: const EdgeInsets.only(top: 6), child: Muted('To give someone a role, open Members on the group page and tap the three dots.'.tr))]),
               ),
               gap8,
               Section(children: [

@@ -2,15 +2,18 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/l10n.dart';
+import '../core/theme.dart';
 import 'common.dart';
 
 /// Camera or gallery. Photos are made smaller first so they upload fast on mobile data.
-Future<XFile?> pickPhoto(BuildContext context, {double maxSide = 1920}) async {
+/// [remove] adds a third choice that takes the photo away.
+Future<XFile?> pickPhoto(BuildContext context, {double maxSide = 1920, VoidCallback? remove}) async {
   final source = await showSheet<ImageSource>(
     context,
     (c) => Column(children: [
       MenuLine(LucideIcons.camera, 'Take a photo'.tr, () => Navigator.pop(c, ImageSource.camera), arrow: false),
       MenuLine(LucideIcons.image, 'Choose from gallery'.tr, () => Navigator.pop(c, ImageSource.gallery), arrow: false),
+      if (remove != null) MenuLine(LucideIcons.trash2, 'Remove photo'.tr, () { Navigator.pop(c); remove(); }, color: C.red, arrow: false),
     ]),
   );
   if (source == null || !context.mounted) return null;

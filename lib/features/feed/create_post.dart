@@ -13,6 +13,7 @@ import '../../widgets/app_image.dart';
 import '../../widgets/common.dart';
 import '../../widgets/photo_pick.dart';
 import '../auth/verify_screens.dart' show localUrl;
+import 'event_parts.dart';
 import 'post_card.dart';
 
 /// What the create page starts with.
@@ -43,12 +44,13 @@ class CreatePostScreen extends StatefulWidget {
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
   late final _text = TextEditingController(text: widget.args.text);
-  final _title = TextEditingController(), _question = TextEditingController(), _options = [TextEditingController(), TextEditingController()];
+  final _title = TextEditingController(), _place = TextEditingController(), _question = TextEditingController(), _options = [TextEditingController(), TextEditingController()];
   final _photos = <XFile>[];
   late bool _poll = widget.args.start == 'poll';
   String _audience = 'everyone', _cat = '';
   bool get _titled => _cat == 'notice' || _cat == 'event';
   bool _left = false;
+  DateTime? _at;
 
   /// One draft for each member and each place to write in. Only the words are kept.
   late final String? _draft = widget.args.share != null || widget.args.text.isNotEmpty ? null : 'draft_${context.session.me?.id}_${widget.args.groupId != null ? 'g${widget.args.groupId}' : widget.args.communityId != null ? 'c${widget.args.communityId}' : 'me'}';
@@ -76,7 +78,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   @override
   void dispose() {
-    for (final c in [_text, _title, _question, ..._options]) {
+    for (final c in [_text, _title, _place, _question, ..._options]) {
       c.dispose();
     }
     super.dispose();
@@ -87,12 +89,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     if (mounted && f.isNotEmpty) setState(() { _photos.addAll(f.take(10 - _photos.length)); _poll = false; });
   }
 
-  bool get _changed => _text.text.trim() != widget.args.text || _photos.isNotEmpty || _question.text.isNotEmpty || _title.text.isNotEmpty;
+  bool get _changed => _text.text.trim() != widget.args.text || _photos.isNotEmpty || _question.text.isNotEmpty || _title.text.isNotEmpty || _place.text.isNotEmpty || _at != null;
 
   Future<void> _post() async {
     final r = context.repos, bus = context.bus, go = GoRouter.of(context), a = widget.args;
     final choices = [for (final o in _options) if (o.text.trim().isNotEmpty) o.text.trim()];
     if (_titled && (_title.text.trim().isEmpty || _text.text.trim().isEmpty)) return context.toast('Write a title and the details.'.tr);
+    if (_cat == 'event' && _at == null) return context.toast('Choose the day and time'.tr);
+    if (_cat == 'event' && _at!.isBefore(DateTime.now())) return context.toast('Choose a time that is still to come'.tr);
     if (_poll && (_question.text.trim().isEmpty || choices.length < 2)) return context.toast('A poll needs a question and two options.'.tr);
     if (!_poll && _text.text.trim().isEmpty && _photos.isEmpty && a.share == null) return context.toast('Write something or add a photo first.'.tr);
     final media = [for (final p in _photos) (await r.media.send(p, 'image')).id];
@@ -106,6 +110,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       'community_id': ?a.communityId,
       if (_cat.isNotEmpty) 'category': _cat,
       if (_titled) 'title': _title.text.trim(),
+      if (_cat == 'event') 'event_at': _at!.toUtc().toIso8601String(),
+      if (_cat == 'event') 'event_place': _place.text.trim(),
     });
     _left = true;
     unawaited(_keep(null));
@@ -163,9 +169,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         body: ListView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.symmetric(vertical: 16), children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(spacing: 12, children: [Avatar(me, size: 50), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(me?.name ?? ''), Muted(a.placeName == null ? 'Who can see this post?'.tr : a.placeName!)]))])),
           if (a.groupId == null && a.communityId == null) Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow(const {'everyone': 'Everyone', 'institute': 'My institute', 'connections': 'Connections'}, _audience, (v) => setState(() => _audience = v), pad: 16)),
-          if (a.communityId != null) ...[
-            Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow({'': 'Normal post', 'help': 'Study help', 'job': 'Job news', if (a.canNotice) 'notice': 'Notice', if (a.canNotice) 'event': 'Event'}, _cat, (v) => setState(() { _cat = v; if (_titled) _poll = false; }), pad: 16)),
-            if (_titled) Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Field('Title'.tr, _title, hint: 'For example: Lab closed on Sunday'.tr, maxLength: 160)),
+          if (a.communityId != null || (a.groupId != null && a.share == null)) ...[
+            Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow(a.groupId != null ? const {'': 'Normal post', 'event': 'Event'} : {'': 'Normal post', 'help': 'Study help', 'job': 'Job news', if (a.canNotice) 'notice': 'Notice', if (a.canNotice) 'event': 'Event'}, _cat, (v) => setState(() { _cat = v; if (_titled) _poll = false; }), pad: 16)),
+            if (_titled) Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Field('Title'.tr, _title, hint: (_cat == 'event' ? 'For example: Batch reunion' : 'For example: Lab closed on Sunday').tr, maxLength: 160)),
+            if (_cat == 'event') Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: EventFields(at: _at, place: _place, onPick: (d) => setState(() => _at = d))),
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

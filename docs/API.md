@@ -67,10 +67,15 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /users/{id}/posts` | `cursor` | Posts, paged. Without what they wrote in groups and communities |
 | `GET /groups/{id}/posts` | `cursor` | Posts, paged, pinned first |
 | `GET /communities/{id}/posts` | `category` (`notice`, `help`, `job`, `event`), `cursor` | Posts, paged |
-| `POST /posts` | `text`, `audience` (`everyone`, `institute`, `connections`), `media_ids`, `poll` (`question`, `options`), `shared_post_id`, `group_id`, `community_id`. In a community also `category` (`help`, `job`, `notice`, `event`) and `title` | Post. `status` is `waiting` when a group admin has to approve it first |
+| `POST /posts` | `text`, `audience` (`everyone`, `institute`, `connections`), `media_ids`, `poll` (`question`, `options`), `shared_post_id`, `group_id`, `community_id`. An event (`category: event`, in a group or community) also `event_at`, `event_place`. In a community also `category` (`help`, `job`, `notice`, `event`) and `title` | Post. `status` is `waiting` when a group admin has to approve it first |
 | `GET /posts/{id}` | nothing | Post |
-| `PATCH /posts/{id}` | `text`, and `title` for a notice or an event | Post with `edited: true`. Only the author. In a group that checks posts `status` is `waiting` again |
-| `DELETE /posts/{id}` | nothing | nothing |
+| `PATCH /posts/{id}` | `text`, and `title` for a notice or an event, `event_at` and `event_place` for an event | Post with `edited: true`. Only the author. In a group that checks posts `status` is `waiting` again |
+| `DELETE /posts/{id}` | nothing | nothing. The author, or who runs the group or community |
+| `PUT /posts/{id}/pin` | `pinned` | Post. Only who runs the group or community |
+| `PUT /posts/{id}/event-answer` | `answer` (`going`, `interested`) or `null` | Post |
+| `GET /posts/{id}/event-answers` | `cursor` | list of `user`, `answer`, paged with `total` |
+| `GET /videos` | `cursor` | Posts with a video, paged |
+| `GET /events` | `cursor` | Events of my groups and communities that are still to come, the nearest first, paged |
 | `PUT /posts/{id}/reaction` | `type` or `null` to take it back | nothing |
 | `GET /posts/{id}/reactions` | `cursor` | list of `user`, `type`, paged with `total` |
 | `PUT /posts/{id}/save` | `saved` | nothing |
@@ -81,6 +86,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /posts/{id}/comments` | `cursor` | Comments, paged |
 | `POST /posts/{id}/comments` | `text`, `parent_id` | Comment |
 | `PUT /comments/{id}/like` | `liked` | nothing |
+| `PATCH /comments/{id}` | `text` | Comment with `edited: true`. Only the writer |
 | `DELETE /comments/{id}` | nothing | nothing. The writer of the comment or of the post. Its replies go too |
 | `GET /videos/{id}` | nothing | Video. Adds one view |
 
@@ -107,6 +113,9 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `PUT /users/{id}/connection` | `action` (`request`, `cancel`, `accept`, `ignore`, `remove`) | `connection` |
 | `PUT /users/{id}/follow` | `following` | nothing |
 | `PUT /users/{id}/mute` | `muted` | nothing |
+| `PUT /users/{id}/block` | `blocked` | nothing. Ends the connection and hides the two from each other |
+| `GET /me/blocked` | nothing | Users I blocked |
+| `GET /users/{id}/photos` | `cursor` | list of `id`, `type`, `url`, `post_id`, paged, newest first. Not from groups and communities |
 | `POST /users/{id}/report` | `reason` | nothing |
 | `GET /search` | `q` | `people`, `groups`, `videos`, `posts` (four lists) |
 
@@ -117,10 +126,12 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /groups` | `scope` (`mine` or `suggested`) | Groups. Never suggest a hidden group |
 | `POST /groups` | `name`, `about`, `privacy`, `with_chat`, `cover_id` | Group |
 | `GET /groups/{id}` | nothing | Group |
-| `PATCH /groups/{id}` | `name`, `about`, `approve_posts`, `teachers_only` | Group |
+| `PATCH /groups/{id}` | `name`, `about`, `approve_posts`, `teachers_only`, `cover_id` (`null` removes the cover) | Group |
 | `POST /groups/{id}/join` | nothing | Group. Private: asks, a second call takes the request back |
 | `POST /groups/{id}/leave` | nothing | nothing |
 | `GET /groups/{id}/members` | nothing | list of `user`, `role` (`admin`, `moderator`, `member`) |
+| `PUT /groups/{id}/members/{userId}` | `role` (`admin`, `moderator`, `member`) | nothing. Only a group admin |
+| `DELETE /groups/{id}/members/{userId}` | nothing | nothing. A moderator can remove only normal members |
 | `GET /groups/{id}/requests` | nothing | Users who asked to join |
 | `PUT /groups/{id}/requests/{userId}` | `approve` | nothing |
 | `GET /groups/{id}/waiting` | nothing | Posts that wait for a group admin, oldest first. Only for the group's admins and moderators |
@@ -130,6 +141,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /communities` | `scope` (`joined` or `find`) | Communities |
 | `POST /communities` | `name`, `about`, `topic` (`institute`, `technology`, `city`) | Community, pending |
 | `GET /communities/{id}` | nothing | Community |
+| `PATCH /communities/{id}` | `about`, `cover_id` (`null` removes the cover) | Community. Only its owner and moderators |
 | `PUT /communities/{id}/membership` | `joined` | Community |
 
 ## Chat
@@ -139,8 +151,10 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /chats` | nothing | Chats, newest first |
 | `POST /chats` | `user_ids`, `name` | Chat. One id opens or reuses the private chat, more make a group chat |
 | `GET /chats/{id}` | nothing | Chat |
-| `GET /chats/{id}/messages` | `after_id` or `before_id` | Messages, oldest first. `meta.seen_id` is the newest message someone else in the chat has read |
-| `POST /chats/{id}/messages` | `type`, `text`, `media_id`, `duration` | Message |
+| `GET /chats/{id}/messages` | `after_id` or `before_id`, `since` | Messages, oldest first. `meta.seen_id` is the newest message someone else in the chat has read. `meta.now` comes back as `since`; together with `after_id` it adds `meta.changed`, older messages that were taken back or got a reaction |
+| `POST /chats/{id}/messages` | `type`, `text`, `media_id`, `duration`, `reply_to_id` | Message |
+| `DELETE /chats/{id}/messages/{messageId}` | nothing | Message with `unsent: true`. Only the sender. The file is deleted |
+| `PUT /chats/{id}/messages/{messageId}/reaction` | `type` (`like`, `love`, `helpful`, `congrats`) or `null` | Message |
 | `POST /chats/{id}/read` | nothing | nothing |
 | `PUT /chats/{id}/mute` | `muted` | nothing |
 | `POST /chats/{id}/people` | `user_ids` | nothing |
@@ -273,11 +287,14 @@ Videos arrive in 4 MB pieces, so PHP's `upload_max_filesize` can stay small. Add
   "saved": true,
   "pinned": false,
   "status": "live",
-  "category": "job"
+  "category": "job",
+  "edited": false,
+  "can_manage": false,
+  "event": null
 }
 ```
 
-`kind`: `normal`, `notice`, `event`. `my_reaction`: `null`, `like`, `love`, `helpful`, `congrats`. `place` is `null` or a group or community. `status`: `live`, or `waiting` until a group admin approves it. `category` is `null` outside communities. A notice or an event needs a teacher or someone who runs the community. `shared_post` is `null` or a Post. A video inside `media` has all Video fields plus `"type":"video"`.
+`kind`: `normal`, `notice`, `event`. `my_reaction`: `null`, `like`, `love`, `helpful`, `congrats`. `place` is `null` or a group or community. `status`: `live`, or `waiting` until a group admin approves it. `category` is `null` outside communities. A notice or an event needs a teacher or someone who runs the community. `shared_post` is `null` or a Post. `event` is `null`, or for an event `at` (may be `null`), `place`, `going_count`, `interested_count`, `my_answer`. `can_manage` is true for who runs its group or community. `edited` is true after a change. A video inside `media` has all Video fields plus `"type":"video"`.
 
 ### Poll (`post.poll`)
 
@@ -322,7 +339,7 @@ Videos arrive in 4 MB pieces, so PHP's `upload_max_filesize` can stay small. Add
 }
 ```
 
-Send each reply right after its parent comment.
+Send each reply right after its parent comment. `edited` is true after a change.
 
 ### Video
 
@@ -426,12 +443,13 @@ One item per member, my own first. `background` (`blue`, `gold`, `teal`) is used
   "official": true,
   "joined": true,
   "status": "open",
+  "can_manage": false,
   "can_post": true,
   "can_notice": false
 }
 ```
 
-`status` is `open`, or `pending` until an admin approves it.
+`can_manage` is true for its owner and moderators. `status` is `open`, or `pending` until an admin approves it.
 
 ### Chat
 
@@ -497,7 +515,7 @@ One item per member, my own first. `background` (`blue`, `gold`, `teal`) is used
 }
 ```
 
-`type`: `text`, `image`, `video`, `audio`. `duration` is in seconds.
+`type`: `text`, `image`, `video`, `audio`. `duration` is in seconds. `reply_to` is `null` or `id`, `type`, `text`, `name` of the message it answers. `reactions` is a list of `type`, `count`; `my_reaction` is one type or `null`. `unsent` is true when the sender took it back; then only a short note is left in `text`.
 
 ### Notification
 

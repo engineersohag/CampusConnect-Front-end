@@ -42,6 +42,9 @@ String ordinal(int n) {
 const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 String longDate(DateTime d) => digits('${d.day} ${_months[d.month - 1].tr} ${d.year}');
 
+/// Three letters in English, the whole word in Bangla.
+String shortMonth(DateTime d) => Lang.bn ? _months[d.month - 1].tr : _months[d.month - 1].substring(0, 3);
+
 String clock(DateTime d) {
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   return digits('$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}');
