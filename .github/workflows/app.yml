@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: Laravel API address, for example https://api.example.com/api/v1. Empty uses the API_BASE_URL variable of the repository, or builds the sample version.
+        description: Laravel API address, for example https://api.example.com/api/v1. Empty uses the API_BASE_URL variable of the repository, or the live server.
         required: false
 
 permissions:
@@ -49,8 +49,8 @@ jobs:
           cache: true
       - name: Build APK
         env:
-          API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL }}
-          SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL }}
+          API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://sutro.sohagops.com/api/v1' }}
+          SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL || 'https://sutro.sohagops.com' }}
           GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
           AD_UNIT_ANDROID: ${{ vars.AD_UNIT_ANDROID }}
         run: |
