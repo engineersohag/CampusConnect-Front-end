@@ -118,8 +118,8 @@ class _SignupScreenState extends State<SignupScreen> {
     });
   }
 
-  Widget _f(String key, String label, {IconData? icon, String? hint, String? help, bool optional = false, TextInputType? type, int? max, String? Function(String)? rule, bool password = false}) =>
-      Field(label.tr, _c[key]!, icon: icon, hint: hint, help: help?.tr, optional: optional, type: type, maxLength: max, validate: rule, password: password);
+  Widget _f(String key, String label, {IconData? icon, required String hint, String? help, bool optional = false, TextInputType? type, int? max, String? Function(String)? rule, bool password = false}) =>
+      Field(label.tr, _c[key]!, icon: icon, hint: hint.tr, help: help?.tr, optional: optional, type: type, maxLength: max, validate: rule, password: password);
   Widget _p(String key, String label, List<String> options, {bool optional = false}) => Pick(label.tr, _pick[key], options, (v) => setState(() => _pick[key] = v), optional: optional);
   Widget _two(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [Expanded(child: a), Expanded(child: b)]);
 
@@ -134,7 +134,7 @@ class _SignupScreenState extends State<SignupScreen> {
               key: _form,
               child: FormPage(children: [
                 StepBar(2, role == Role.student ? 4 : 3, 'your details', color: roleColor(role)),
-                _f('name', 'Full name', rule: required_),
+                _f('name', 'Full name', hint: 'Name on your certificate', rule: required_),
                 _p('institute', 'Institute', lists.institutes),
                 _two(
                   _p('technology', 'Technology', lists.technologies),
@@ -144,19 +144,19 @@ class _SignupScreenState extends State<SignupScreen> {
                     Role.alumni => _p('year', 'Passing year', [for (var y = DateTime.now().year; y >= DateTime.now().year - 45; y--) '$y']),
                   },
                 ),
-                if (role == Role.student) _f('roll', 'Board roll number', icon: LucideIcons.hash, type: TextInputType.number, max: 6, rule: rollRule, help: 'Your semester badge comes from your session.'),
-                if (role == Role.teacher) _f('teacher_id', 'Teacher ID', icon: LucideIcons.idCard, rule: required_),
+                if (role == Role.student) _f('roll', 'Board roll number', hint: '6 digit roll', icon: LucideIcons.hash, type: TextInputType.number, max: 6, rule: rollRule, help: 'Your semester badge comes from your session.'),
+                if (role == Role.teacher) _f('teacher_id', 'Teacher ID', hint: 'Number on your ID card', icon: LucideIcons.idCard, rule: required_),
                 if (google)
                   Note(LucideIcons.mailCheck, s.googleEmail ?? '', bg: C.tealTint, fg: C.tealInk)
                 else ...[
-                  _f('email', 'Email address', icon: LucideIcons.mail, type: TextInputType.emailAddress, rule: emailRule),
-                  _f('password', 'Password', icon: LucideIcons.lock, password: true, rule: passwordRule, help: 'At least 8 characters.'),
+                  _f('email', 'Email address', hint: 'you@example.com', icon: LucideIcons.mail, type: TextInputType.emailAddress, rule: emailRule),
+                  _f('password', 'Password', hint: 'Make a password', icon: LucideIcons.lock, password: true, rule: passwordRule, help: 'At least 8 characters.'),
                 ],
                 if (role == Role.alumni) ...[
                   const Divider(height: 1),
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold('More about you'.tr, size: 18), Muted('All optional. You can add these later.'.tr, size: 15)]),
-                  _f('roll', 'Board roll number', icon: LucideIcons.hash, hint: 'If you remember it'.tr, optional: true, type: TextInputType.number, max: 6, rule: rollOptional),
-                  _two(_f('job_title', 'Job', optional: true), _f('company', 'Company', optional: true)),
+                  _f('roll', 'Board roll number', icon: LucideIcons.hash, hint: 'If you remember it', optional: true, type: TextInputType.number, max: 6, rule: rollOptional),
+                  _two(_f('job_title', 'Job', hint: 'Your job title', optional: true), _f('company', 'Company', hint: 'Where you work', optional: true)),
                   _p('district', 'District', lists.districts, optional: true),
                 ],
                 if (role == Role.teacher)

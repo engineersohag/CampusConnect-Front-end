@@ -379,10 +379,11 @@ class ChipsRow extends StatelessWidget {
 
 /// Text input with its label above.
 class Field extends StatefulWidget {
-  const Field(this.label, this.controller, {super.key, this.hint, this.help, this.icon, this.lines = 1, this.password = false, this.optional = false, this.type, this.validate, this.maxLength, this.autofill, this.onChanged, this.action, this.enabled = true});
+  const Field(this.label, this.controller, {super.key, required this.hint, this.help, this.icon, this.lines = 1, this.password = false, this.optional = false, this.type, this.validate, this.maxLength, this.autofill, this.onChanged, this.action, this.enabled = true});
   final String label;
   final TextEditingController controller;
-  final String? hint, help;
+  final String hint;
+  final String? help;
   final IconData? icon;
   final int lines;
   final int? maxLength;

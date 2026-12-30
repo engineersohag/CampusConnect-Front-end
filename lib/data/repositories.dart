@@ -82,7 +82,7 @@ class StoryRepo {
   StoryRepo(this._a);
   final ApiClient _a;
   Future<List<StoryGroup>> list() async => listOf((await _a.get('/stories'))['data'], StoryGroup.fromJson);
-  Future<void> create({String text = '', String? background, int? mediaId}) => _a.post('/stories', {'text': text, 'background': background, 'media_id': mediaId});
+  Future<void> create({required Json layout, String? background, int? mediaId}) => _a.post('/stories', {'layout': layout, 'background': background, 'media_id': mediaId});
   Future<void> seen(int id) => _a.post('/stories/$id/seen');
   Future<void> like(int id, bool on) => _a.put('/stories/$id/like', {'liked': on});
   Future<void> reply(int id, String text) => _a.post('/stories/$id/reply', {'text': text});

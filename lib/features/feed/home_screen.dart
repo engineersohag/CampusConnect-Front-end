@@ -51,7 +51,7 @@ class ComposeBox extends StatelessWidget {
                 shape: const StadiumBorder(side: BorderSide(color: C.border, width: 1.5)),
                 color: Colors.white,
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(onTap: () => context.push('/create', extra: args), child: Container(constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('Write something for your campus'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontWeight: FontWeight.w500)))),
+                child: InkWell(onTap: () => context.push('/create', extra: args), child: Container(constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(args.placeName == null ? 'Write something for your campus'.tr : 'Write something in {0}'.trf([args.placeName]), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontWeight: FontWeight.w500)))),
               ),
             ),
           ]),

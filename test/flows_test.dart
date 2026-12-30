@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sutro/app.dart' show SutroApp;
 import 'package:sutro/data/models.dart' show Role;
+import 'package:sutro/features/feed/story_canvas.dart';
 import 'package:sutro/widgets/common.dart' show SButton, Section;
 import 'support.dart';
 
@@ -87,6 +88,73 @@ void main() {
     await openApp(t, user: 1, at: '/home');
     await tap(t, find.text('Like'));
     expect(find.text('Liked'), findsWidgets);
+    await closeApp(t);
+  });
+
+  testWidgets('a post written in a group stays in the group, also when the counts refresh meanwhile', (t) async {
+    final app = await openApp(t, user: 1, at: '/group/3');
+    await t.tap(find.text('Write something in Smart irrigation team'));
+    await settle(t);
+    await app.session.refreshCounts();
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, 'Only for the irrigation team');
+    await t.tap(find.text('Post'));
+    await settle(t);
+    expect(app.backend.posts.last['text'], 'Only for the irrigation team');
+    expect(app.backend.posts.last['group'], 3);
+    await closeApp(t);
+  });
+
+  testWidgets('a story text stays where it is dragged, for the maker and for the viewer', (t) async {
+    final app = await openApp(t, user: 1, at: '/story/new');
+    final page = find.byKey(const ValueKey('story page'));
+    await t.tapAt(t.getCenter(page));
+    await settle(t);
+    await t.enterText(find.byType(EditableText), 'Lab day');
+    await tap(t, find.text('Done'));
+    final box = t.getRect(page), from = t.getCenter(find.text('Lab day'));
+    await t.dragFrom(from, Offset(-box.width * .2, box.height * .25));
+    await settle(t);
+    // Two fingers make it bigger and turn it.
+    final c = t.getCenter(find.text('Lab day')), a = await t.startGesture(c - const Offset(20, 0)), b = await t.startGesture(c + const Offset(20, 0));
+    await t.pump();
+    for (var i = 1; i <= 10; i++) {
+      await a.moveBy(const Offset(-3, 0));
+      await b.moveBy(const Offset(3, 0));
+      await t.pump();
+    }
+    await a.up();
+    await b.up();
+    await settle(t);
+    final made = t.getCenter(find.text('Lab day'));
+    await tap(t, find.text('Share to story'));
+    final text = (app.backend.stories.last['layout'] as Map)['texts'][0] as Map;
+    expect(text['text'], 'Lab day');
+    expect(text['x'], closeTo((made.dx - box.left) / box.width, .01));
+    expect(text['y'], closeTo((made.dy - box.top) / box.height, .01));
+    expect(text['x'], lessThan(.4));
+    expect(text['y'], greaterThan(.6));
+    expect(text['scale'], greaterThan(1.15));
+    await t.pump(const Duration(seconds: 6));
+    await closeApp(t);
+
+    await t.pumpWidget(MaterialApp(home: Center(child: StoryCanvas(layout: StoryLayout.of(app.backend.stories.last['layout'])!, background: Colors.black, width: 300))));
+    final seen = t.getRect(find.byType(StoryCanvas)), at = t.getCenter(find.text('Lab day'));
+    expect((at.dx - seen.left) / seen.width, closeTo(text['x'], .01));
+    expect((at.dy - seen.top) / seen.height, closeTo(text['y'], .01));
+  });
+
+  testWidgets('a story text dropped on the bin is gone', (t) async {
+    await openApp(t, user: 1, at: '/story/new');
+    await t.tapAt(t.getCenter(find.byKey(const ValueKey('story page'))));
+    await settle(t);
+    await t.enterText(find.byType(EditableText), 'Oops');
+    await tap(t, find.text('Done'));
+    final box = t.getRect(find.byKey(const ValueKey('story page')));
+    await t.timedDragFrom(t.getCenter(find.text('Oops')), Offset(box.center.dx - t.getCenter(find.text('Oops')).dx, box.bottom - 44 - t.getCenter(find.text('Oops')).dy), const Duration(milliseconds: 400));
+    await settle(t);
+    expect(find.text('Oops'), findsNothing);
+    expect(find.text('Tap to write'), findsOneWidget);
     await closeApp(t);
   });
 

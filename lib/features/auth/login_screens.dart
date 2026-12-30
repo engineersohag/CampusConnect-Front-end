@@ -151,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             Field('Email address'.tr, _email, key: const ValueKey('email'), hint: 'you@example.com', icon: LucideIcons.mail, type: TextInputType.emailAddress, validate: emailRule, autofill: const [AutofillHints.email])
                           else
                             Field('Board roll number'.tr, _roll, key: const ValueKey('roll'), hint: '6 digit roll'.tr, icon: LucideIcons.hash, type: TextInputType.number, maxLength: 6, validate: rollRule, help: 'The roll printed on your BTEB registration card.'.tr),
-                          Field('Password'.tr, _password, icon: LucideIcons.lock, password: true, validate: required_, autofill: const [AutofillHints.password], action: TextInputAction.done),
+                          Field('Password'.tr, _password, hint: 'Your password'.tr, icon: LucideIcons.lock, password: true, validate: required_, autofill: const [AutofillHints.password], action: TextInputAction.done),
                         ]),
                       ),
                     ]),
@@ -229,12 +229,12 @@ class _ForgotScreenState extends State<ForgotScreen> {
           child: FormPage(children: [
             if (_sentTo == null) ...[
               Text('Enter your email or roll number. We send a reset code to the email on that account.'.tr, style: const TextStyle(fontSize: 17, height: 1.45)),
-              Field('Email or roll number'.tr, _login, key: const ValueKey('login'), icon: LucideIcons.userRound, validate: required_),
+              Field('Email or roll number'.tr, _login, hint: 'you@example.com or 6 digit roll'.tr, key: const ValueKey('login'), icon: LucideIcons.userRound, validate: required_),
               AsyncButton('Send reset code'.tr, _send),
             ] else ...[
               Note(LucideIcons.mailCheck, 'Code sent to {0}. It works for 10 minutes.'.trf([_sentTo]), bg: C.tealTint, fg: C.tealInk),
               Field('6 digit code'.tr, _code, key: const ValueKey('code'), hint: '000000', type: TextInputType.number, maxLength: 6, validate: (v) => v.length == 6 ? null : 'The code has 6 digits'),
-              Field('New password'.tr, _password, key: const ValueKey('new'), password: true, help: 'At least 8 characters.'.tr, validate: passwordRule),
+              Field('New password'.tr, _password, hint: 'Write a new password'.tr, key: const ValueKey('new'), password: true, help: 'At least 8 characters.'.tr, validate: passwordRule),
               AsyncButton('Save new password'.tr, _save),
             ],
           ]),

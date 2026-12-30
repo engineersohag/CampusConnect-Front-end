@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show pi;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -13,9 +14,9 @@ import '../../widgets/app_image.dart';
 import '../../widgets/common.dart';
 import '../../widgets/photo_pick.dart';
 import '../auth/verify_screens.dart' show localUrl;
+import 'story_canvas.dart';
 import 'video_screens.dart';
 
-const storyColors = {'blue': C.navy, 'gold': C.brown, 'teal': C.teal};
 const _shade = Color(0xB8140810);
 
 /// Plays the stories of one member, then the next member's.
@@ -126,11 +127,26 @@ class _PlayerState extends State<_Player> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final s = _story, liked = _liked[s.id] ?? s.liked;
+    final s = _story, liked = _liked[s.id] ?? s.liked, layout = StoryLayout.of(s.layout);
     return PopScope(
       onPopInvokedWithResult: (did, _) { if (did) context.bus.bump('stories'); },
       child: Stack(fit: StackFit.expand, children: [
-        if (_video != null)
+        if (layout != null)
+          SafeArea(
+            bottom: false,
+            child: LayoutBuilder(
+              builder: (_, c) => Align(
+                alignment: Alignment.topCenter,
+                child: StoryCanvas(
+                  layout: layout,
+                  background: storyColors[s.background] ?? Colors.black,
+                  width: StoryCanvas.widthIn(c),
+                  media: s.mediaUrl == null ? null : !s.isVideo ? AppImage(s.mediaUrl, fit: BoxFit.contain) : _video == null ? const SizedBox() : _videoBox(_video!),
+                ),
+              ),
+            ),
+          )
+        else if (_video != null)
           FittedBox(fit: BoxFit.contain, child: SizedBox(width: _video!.value.size.width, height: _video!.value.size.height, child: VideoPlayer(_video!)))
         else if (s.mediaUrl != null && !s.isVideo)
           AppImage(s.mediaUrl)
@@ -171,7 +187,7 @@ class _PlayerState extends State<_Player> with SingleTickerProviderStateMixin {
             ),
           ),
           const Spacer(),
-          if (s.mediaUrl != null && s.text.isNotEmpty || !_mine)
+          if (layout == null && s.mediaUrl != null && s.text.isNotEmpty || !_mine)
             Container(
               width: double.infinity,
               color: _shade,
@@ -180,7 +196,7 @@ class _PlayerState extends State<_Player> with SingleTickerProviderStateMixin {
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
-                    if (s.mediaUrl != null && s.text.isNotEmpty) Text(s.text, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w600, height: 1.35)),
+                    if (layout == null && s.mediaUrl != null && s.text.isNotEmpty) Text(s.text, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w600, height: 1.35)),
                     if (!_mine)
                       Row(children: [
                         Expanded(
@@ -209,6 +225,9 @@ class _PlayerState extends State<_Player> with SingleTickerProviderStateMixin {
   }
 }
 
+Widget _videoBox(VideoPlayerController v) => Center(child: AspectRatio(aspectRatio: v.value.aspectRatio, child: VideoPlayer(v)));
+
+/// Makes a story: a photo or video that can be moved, resized and turned, with texts on top of it.
 class CreateStoryScreen extends StatefulWidget {
   const CreateStoryScreen({super.key});
   @override
@@ -216,129 +235,370 @@ class CreateStoryScreen extends StatefulWidget {
 }
 
 class _CreateStoryScreenState extends State<CreateStoryScreen> {
-  final _text = TextEditingController(), _focus = FocusNode();
+  static const _inks = [(Colors.white, 'White'), (Color(0xFF15181C), 'Black'), (Color(0xFFFFD84D), 'Yellow'), (Color(0xFFFF6B6B), 'Red'), (Color(0xFF6BB8FF), 'Blue'), (Color(0xFF5FE0A6), 'Green')];
+  final _layout = StoryLayout(), _writing = TextEditingController();
   String _bg = 'blue';
   XFile? _file;
-  bool _isVideo = false;
+  bool _isVideo = false, _left = false;
+  VideoPlayerController? _video;
+
+  /// Width divided by height of the photo or video.
+  double? _aspect;
+  double _w = 1;
+  double get _h => _w / StoryCanvas.ratio;
+
+  // What the fingers hold now.
+  Place? _held;
+  double _scale = 1, _angle = 0;
+  int _fingers = 0;
+  bool _onBin = false;
+
+  // The text that is being written. [_isNew] is not on the page yet.
+  StoryText? _edit;
+  bool _isNew = false;
 
   @override
   void dispose() {
-    _text.dispose();
-    _focus.dispose();
+    _writing.dispose();
+    _video?.dispose();
     super.dispose();
   }
 
-  Future<void> _media() async {
+  // ---- photo and video
+  Future<void> _pick() async {
     final kind = await showSheet<String>(context, (c) => Column(children: [
           MenuLine(LucideIcons.image, 'Photo'.tr, () => Navigator.pop(c, 'photo'), arrow: false),
           MenuLine(LucideIcons.video, 'Video'.tr, () => Navigator.pop(c, 'video'), arrow: false),
         ]));
     if (kind == null || !mounted) return;
     final f = kind == 'photo' ? await pickPhoto(context) : await pickVideo(context);
-    if (f != null && mounted) setState(() { _file = f; _isVideo = kind == 'video'; });
+    if (f == null || !mounted) return;
+    unawaited(_video?.dispose());
+    setState(() {
+      _file = f;
+      _isVideo = kind == 'video';
+      _video = null;
+      _aspect = null;
+      _layout.media = Place();
+      _bg = 'black';
+    });
+    _isVideo ? await _openVideo(f) : _measure(f);
   }
 
-  void _add(String s) {
-    _text.text = '${_text.text}$s';
-    _focus.requestFocus();
-    _text.selection = TextSelection.collapsed(offset: _text.text.length);
+  Future<void> _openVideo(XFile f) async {
+    final c = videoController(localUrl(f));
+    try {
+      await c.initialize();
+      if (!mounted || _file != f) return await c.dispose();
+      setState(() { _video = c; _aspect = c.value.aspectRatio; });
+      await c.setLooping(true);
+      await c.play();
+    } catch (_) {
+      await c.dispose(); // Some formats have no preview; the upload still works.
+    }
+  }
+
+  void _measure(XFile f) {
+    final stream = AppImage.provider(localUrl(f))!.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener l;
+    l = ImageStreamListener((i, _) {
+      if (mounted && _file == f) setState(() => _aspect = i.image.width / i.image.height);
+      i.dispose();
+      stream.removeListener(l);
+    }, onError: (_, _) => stream.removeListener(l));
+    stream.addListener(l);
+  }
+
+  void _removeMedia() {
+    _video?.dispose();
+    setState(() { _file = null; _video = null; _aspect = null; _isVideo = false; _layout.media = Place(); _bg = 'blue'; });
+  }
+
+  /// Between the whole photo and a full page.
+  double get _full => _aspect == null ? 1 : _aspect! > StoryCanvas.ratio ? _aspect! / StoryCanvas.ratio : StoryCanvas.ratio / _aspect!;
+  bool get _isFull => _full > 1.01 && _layout.media.scale > _full - .01;
+  void _fill() => setState(() => _layout.media = Place(scale: _isFull ? 1 : _full));
+
+  // ---- fingers
+  StoryText? _textAt(Offset p) {
+    for (final t in _layout.texts.reversed) {
+      final size = t.key.currentContext?.size;
+      if (size == null) continue;
+      final d = Offset(p.dx - t.x * _w, p.dy - t.y * _h), r = Offset.fromDirection(d.direction - t.angle, d.distance);
+      // Small words get a wider edge, so that a finger can catch them.
+      if (r.dx.abs() <= size.width * t.scale / 2 + 16 && r.dy.abs() <= size.height * t.scale / 2 + 16) return t;
+    }
+    return null;
+  }
+
+  void _start(ScaleStartDetails d) {
+    // A second finger joins what the first one already holds.
+    if (_fingers == 0 || _held == null) _held = _textAt(d.localFocalPoint) ?? (_file == null ? null : _layout.media);
+    _scale = _held?.scale ?? 1;
+    _angle = _held?.angle ?? 0;
+    final t = _held;
+    if (t is StoryText) setState(() => _layout.texts..remove(t)..add(t));
+  }
+
+  void _update(ScaleUpdateDetails d) {
+    final p = _held;
+    if (p == null) return;
+    setState(() {
+      p.x = (p.x + d.focalPointDelta.dx / _w).clamp(-.5, 1.5);
+      p.y = (p.y + d.focalPointDelta.dy / _h).clamp(-.5, 1.5);
+      if (d.pointerCount > 1) {
+        p.scale = (_scale * d.scale).clamp(p is StoryText ? .4 : .2, p is StoryText ? 5 : 8);
+        var a = _angle + d.rotation;
+        a -= (a / (2 * pi)).round() * 2 * pi;
+        p.angle = a.abs() < .07 ? 0 : a; // Straight is easy to find again.
+      }
+      _onBin = p is StoryText && (d.localFocalPoint - Offset(_w / 2, _h - 44)).distance < 46;
+    });
+  }
+
+  void _end(ScaleEndDetails d) {
+    _fingers = d.pointerCount;
+    if (_fingers > 0) return;
+    final p = _held;
+    setState(() {
+      if (p is StoryText) {
+        if (_onBin) _layout.texts.remove(p);
+        // Never lost behind the edge or under the name at the top.
+        p.x = p.x.clamp(.05, .95);
+        p.y = p.y.clamp(.15, .95);
+      }
+      _held = null;
+      _onBin = false;
+    });
+  }
+
+  // ---- texts
+  void _write(StoryText t, {bool isNew = false}) {
+    _writing.text = t.text;
+    setState(() { _edit = t; _isNew = isNew; });
+  }
+
+  void _new([Offset? at]) {
+    if (!_room()) return;
+    _write(at == null ? StoryText('', y: .45) : StoryText('', x: (at.dx / _w).clamp(.2, .8), y: (at.dy / _h).clamp(.15, .95)), isNew: true);
+  }
+
+  bool _room() {
+    if (_layout.texts.length < 20) return true;
+    context.toast('A story can have 20 texts.'.tr);
+    return false;
+  }
+
+  void _done() {
+    final t = _edit;
+    if (t == null) return;
+    setState(() {
+      t.text = _writing.text.trim();
+      if (t.text.isEmpty) {
+        _layout.texts.remove(t);
+      } else if (_isNew) {
+        _layout.texts.add(t);
+      }
+      _edit = null;
+    });
   }
 
   Future<void> _emoji() async {
+    if (!_room()) return;
     final e = await showSheet<String>(context, (c) => Wrap(alignment: WrapAlignment.center, children: [for (final e in ['😀', '😂', '😍', '🥳', '🎉', '❤️', '👍', '🙏', '🔥', '💡', '📚', '🎓', '⚙️', '🔧', '🏗️', '☕', '🌧️', '🇧🇩']) IconButton(onPressed: () => Navigator.pop(c, e), icon: Text(e, style: const TextStyle(fontSize: 30, height: 1.2)))]));
-    if (e != null) _add(e);
+    if (e != null && mounted) setState(() => _layout.texts.add(StoryText(e, scale: 2.2, y: .6)));
   }
 
   Future<void> _mention() async {
+    if (!_room()) return;
     final u = await showSheet<User>(context, (c) => Loader<Page<User>>(load: () => c.repos.people.connections('connected'), builder: (c, p, _) => Column(children: [for (final u in p.items) PersonRow(u, onTap: () => Navigator.pop(c, u))])));
-    if (u != null) _add('@${u.name} ');
+    if (u != null && mounted) setState(() => _layout.texts.add(StoryText('@${u.name}', box: true, y: .7)));
+  }
+
+  // ---- leaving
+  bool get _changed => _file != null || _layout.texts.isNotEmpty || _writing.text.trim().isNotEmpty && _edit != null;
+
+  Future<void> _close() async {
+    if (_changed && !await confirm(context, title: 'Leave this story?'.tr, body: 'What you made will be lost.'.tr, yes: 'Leave'.tr)) return;
+    _left = true;
+    if (mounted) context.back();
   }
 
   Future<void> _share() async {
     final r = context.repos, bus = context.bus, mb = context.session.maxVideoMb;
-    if (_text.text.trim().isEmpty && _file == null) return context.toast('Write something or add a photo first.'.tr);
+    if (_layout.texts.isEmpty && _file == null) return context.toast('Write something or add a photo first.'.tr);
+    final layout = <String, dynamic>{if (_file != null) 'media': _layout.media.toJson(), 'texts': [for (final t in _layout.texts) t.toJson()]}, bg = _bg, file = _file;
+    unawaited(_video?.pause());
     int? media;
-    if (_file != null && _isVideo) {
+    if (file != null && _isVideo) {
       final up = VideoUpload(r.media, maxBytes: mb * 1024 * 1024);
-      await up.choose(_file!);
+      await up.choose(file);
       if (up.stage == UploadStage.tooBig) throw ApiException('This video is over the {0} limit.'.trf([sizeLimit(mb)]), status: 422);
       if (up.stage != UploadStage.ready) throw ApiException('The upload stopped. Try again.', status: 500);
       media = (await up.finish(title: '', description: '')).id;
       up.dispose();
-    } else if (_file != null) {
-      media = (await r.media.send(_file!, 'image')).id;
+    } else if (file != null) {
+      media = (await r.media.send(file, 'image')).id;
     }
-    await r.stories.create(text: _text.text.trim(), background: _file == null ? _bg : null, mediaId: media);
+    await r.stories.create(layout: layout, background: bg, mediaId: media);
+    _left = true;
     bus.bump('stories');
     if (!mounted) return;
     context.toast('Your story is live for {0} hours'.trf([context.session.storyHours]));
     context.back();
   }
 
-  Widget _dot(String key, Widget child, Color c, String label, VoidCallback go, bool on) => Semantics(
+  Widget _dot(Color c, String label, bool on, VoidCallback go, {Widget? child}) => Semantics(
         button: true,
         selected: on,
         label: label.tr,
-        child: InkWell(customBorder: const CircleBorder(), onTap: go, child: Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: c, border: Border.all(color: Colors.white, width: on ? 4 : 1.5)), child: child)),
+        child: InkWell(customBorder: const CircleBorder(), onTap: go, child: Container(width: 40, height: 40, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: c, border: Border.all(color: Colors.white, width: on ? 4 : 1.5)), child: child)),
+      );
+
+  static const _dark = Color(0x99140810);
+  Widget _tool(IconData i, String l, VoidCallback go) => IconBtn(i, l, go, color: Colors.white, bg: _dark);
+
+  Widget _page() => Stack(children: [
+        GestureDetector(
+          key: const ValueKey('story page'),
+          behavior: HitTestBehavior.opaque,
+          onScaleStart: _start,
+          onScaleUpdate: _update,
+          onScaleEnd: _end,
+          onTapUp: (d) {
+            final t = _textAt(d.localPosition);
+            t != null ? _write(t) : _new(d.localPosition);
+          },
+          child: StoryCanvas(
+            layout: _layout,
+            background: storyColors[_bg]!,
+            width: _w,
+            hide: _edit,
+            media: _file == null
+                ? null
+                : !_isVideo
+                    ? AppImage(localUrl(_file!), fit: BoxFit.contain)
+                    : _video != null
+                        ? _videoBox(_video!)
+                        : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(LucideIcons.fileVideo, size: 56, color: Colors.white), Text(_file!.name, style: const TextStyle(color: Colors.white))])),
+          ),
+        ),
+        if (_layout.texts.isEmpty && _file == null && _edit == null) Positioned.fill(child: IgnorePointer(child: Center(child: Text('Tap to write'.tr, style: storyTextStyle(_w, const Color(0xCCFFFFFF)))))),
+        if (_held is StoryText)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 14,
+            child: IgnorePointer(child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 120), width: _onBin ? 70 : 56, height: _onBin ? 70 : 56, decoration: BoxDecoration(shape: BoxShape.circle, color: _onBin ? C.red : _dark, border: Border.all(color: Colors.white, width: 1.5)), child: const Icon(LucideIcons.trash2, color: Colors.white)))),
+          )
+        else if (_file != null && _edit == null)
+          Positioned(left: 12, right: 12, bottom: 10, child: IgnorePointer(child: Text('Move with one finger. Resize and turn with two.'.tr, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, shadows: [Shadow(blurRadius: 6)])))),
+      ]);
+
+  Widget _editor(StoryText t) => Positioned.fill(
+        child: ColoredBox(
+          color: const Color(0xB3000000),
+          child: SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  IconBtn(LucideIcons.squareDashedBottom, 'Colour behind the text', () => setState(() => t.box = !t.box), color: Colors.white, bg: t.box ? C.blue : _dark),
+                  const Spacer(),
+                  SButton.small('Done'.tr, _done, kind: Btn.white),
+                ]),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _done,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: MediaQuery.withNoTextScaling(
+                        child: TextField(
+                          controller: _writing,
+                          autofocus: true,
+                          maxLines: null,
+                          maxLength: 200,
+                          textAlign: TextAlign.center,
+                          textCapitalization: TextCapitalization.sentences,
+                          cursorColor: Colors.white,
+                          style: storyTextStyle(_w, t.color),
+                          decoration: InputDecoration(hintText: 'Write your story'.tr, hintStyle: storyTextStyle(_w, const Color(0xB3FFFFFF)), counterText: '', filled: t.box, fillColor: plateFor(t.color), border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 10, children: [for (final (c, l) in _inks) _dot(c, l, t.color == c, () => setState(() => t.color = c))]),
+              ),
+            ]),
+          ),
+        ),
       );
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: lightBars.copyWith(systemNavigationBarColor: Colors.black),
-        child: Scaffold(
-          backgroundColor: storyColors[_bg],
-          body: Stack(fit: StackFit.expand, children: [
-            if (_file != null && !_isVideo) AppImage(localUrl(_file!)),
-            if (_file != null && _isVideo) Container(color: Colors.black, alignment: Alignment.topCenter, padding: const EdgeInsets.only(top: 160), child: Column(children: [const Icon(LucideIcons.fileVideo, size: 56, color: Colors.white), Text(_file!.name, style: const TextStyle(color: Colors.white))])),
-            Column(children: [
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Row(spacing: 8, children: [
-                    IconBtn(LucideIcons.x, 'Close', () => context.back(), color: Colors.white, bg: const Color(0x99140810)),
-                    const Spacer(),
-                    IconBtn(LucideIcons.type, 'Add text', _focus.requestFocus, color: Colors.white, bg: const Color(0x99140810)),
-                    IconBtn(LucideIcons.smile, 'Add sticker', _emoji, color: Colors.white, bg: const Color(0x99140810)),
-                    IconBtn(LucideIcons.atSign, 'Mention someone', _mention, color: Colors.white, bg: const Color(0x99140810)),
-                  ]),
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      decoration: BoxDecoration(color: _shade, borderRadius: BorderRadius.circular(8)),
-                      child: TextField(controller: _text, focusNode: _focus, maxLines: null, maxLength: 200, textAlign: TextAlign.center, cursorColor: Colors.white, style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w700, height: 1.35), decoration: InputDecoration(hintText: 'Write your story'.tr, hintStyle: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 27, fontWeight: FontWeight.w700), counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none)),
-                    ),
+  Widget build(BuildContext context) => PopScope(
+        canPop: _left,
+        onPopInvokedWithResult: (did, _) {
+          if (did) return;
+          _edit != null ? _done() : _close();
+        },
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: lightBars.copyWith(systemNavigationBarColor: Colors.black),
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            // The page keeps its size while the keyboard is open, so nothing on it jumps.
+            resizeToAvoidBottomInset: false,
+            body: Stack(fit: StackFit.expand, children: [
+              Column(children: [
+                Expanded(
+                  child: SafeArea(
+                    bottom: false,
+                    child: LayoutBuilder(builder: (context, c) {
+                      _w = StoryCanvas.widthIn(c);
+                      return Stack(alignment: Alignment.center, children: [
+                        _page(),
+                        Positioned(
+                          left: 8,
+                          right: 8,
+                          top: 8,
+                          child: Row(spacing: 6, children: [
+                            _tool(LucideIcons.x, 'Close', _close),
+                            const Spacer(),
+                            if (_file != null) _tool(LucideIcons.imageOff, _isVideo ? 'Remove video' : 'Remove photo', _removeMedia),
+                            if (_full > 1.01) _tool(_isFull ? LucideIcons.minimize2 : LucideIcons.maximize2, _isFull ? 'Show all of it' : 'Fill the page', _fill),
+                            _tool(LucideIcons.type, 'Add text', _new),
+                            _tool(LucideIcons.smile, 'Add sticker', _emoji),
+                            _tool(LucideIcons.atSign, 'Mention someone', _mention),
+                          ]),
+                        ),
+                      ]);
+                    }),
                   ),
                 ),
-              ),
-              Container(
-                color: const Color(0xD1140810),
-                child: SafeArea(
+                SafeArea(
                   top: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                    child: DefaultTextStyle.merge(
-                      style: const TextStyle(color: Colors.white),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
-                        Row(spacing: 10, children: [
-                          Expanded(child: Text('Background'.tr, style: const TextStyle(fontSize: 15))),
-                          _dot('photo', const Icon(LucideIcons.image, size: 19, color: Colors.white), const Color(0xFFB5562A), 'Photo or video', _media, _file != null),
-                          for (final (k, l) in [('blue', 'Blue'), ('gold', 'Brown'), ('teal', 'Teal')]) _dot(k, const SizedBox(), storyColors[k]!, l, () => setState(() { _bg = k; _file = null; }), _file == null && _bg == k),
-                        ]),
-                        AsyncButton('Share to story'.tr, _share, kind: Btn.white),
-                        Text('Photo or video, gone after {0} hours'.trf([context.session.storyHours]), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+                      Row(spacing: 9, children: [
+                        Expanded(child: Text('Background'.tr, style: const TextStyle(fontSize: 15, color: Colors.white))),
+                        _dot(const Color(0xFFB5562A), 'Photo or video', _file != null, _pick, child: const Icon(LucideIcons.image, size: 19, color: Colors.white)),
+                        for (final (k, l) in [('black', 'Black'), ('blue', 'Blue'), ('gold', 'Brown'), ('teal', 'Teal')]) _dot(storyColors[k]!, l, _bg == k, () => setState(() => _bg = k)),
                       ]),
-                    ),
+                      AsyncButton('Share to story'.tr, _share, kind: Btn.white),
+                    ]),
                   ),
                 ),
-              ),
+              ]),
+              if (_edit != null) Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom), child: Stack(children: [_editor(_edit!)])),
             ]),
-          ]),
+          ),
         ),
       );
 }

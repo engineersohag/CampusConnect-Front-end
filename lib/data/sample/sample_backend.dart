@@ -90,7 +90,7 @@ class SampleBackend implements Transport {
       case 'GET counts': return _ok({'notifications': notices.where((x) => x['to'] == uid && x['read'] != true).length, 'chats': _myChats().fold<int>(0, (a, c) => a + ((c['unread'] as Map?)?[uid] as int? ?? 0))});
       // ---- posts
       case 'GET feed': return _paged(_visible().where((x) => x['only_group'] != true).toList(), q, _post);
-      case 'GET users/#/posts': return _paged(_visible().where((x) => x['by'] == n(1)).toList(), q, _post);
+      case 'GET users/#/posts': return _paged(_visible().where((x) => x['by'] == n(1) && x['group'] == null).toList(), q, _post);
       case 'GET groups/#/posts': return _paged(_visible().where((x) => x['group'] == n(1)).toList()..sort((a, b) => (b['pinned'] == true ? 1 : 0) - (a['pinned'] == true ? 1 : 0)), q, _post);
       case 'GET communities/#/posts': return _paged(_visible().where((x) => x['community'] == n(1) && (q['category'] == null || x['category'] == q['category'])).toList(), q, _post);
       case 'POST posts': return _createPost(b);
@@ -138,7 +138,7 @@ class SampleBackend implements Transport {
         return _ok([for (final i in ids) {'user': _user(_find(users, i)), 'stories': [for (final s in byUser[i]!) {...s, 'seen': (s['seen'] as Set?)?.contains(uid) ?? false, 'liked': (s['liked'] as Set?)?.contains(uid) ?? false}]}]);
       case 'POST stories':
         final m = _media[b['media_id']];
-        stories.add({'id': _next, 'by': uid, 'text': b['text'] ?? '', 'background': b['background'], 'media_url': m?['url'], 'media_type': m?['type'], 'created_at': _now});
+        stories.add({'id': _next, 'by': uid, 'text': b['text'] ?? [for (final t in (b['layout'] as Map?)?['texts'] as List? ?? const []) t['text']].join('\n'), 'background': b['background'], 'layout': b['layout'], 'media_url': m?['url'], 'media_type': m?['type'], 'created_at': _now});
         return {};
       case 'POST stories/#/seen': ((_find(stories, n(1))['seen'] ??= <int>{}) as Set).add(uid); return {};
       case 'PUT stories/#/like': final s = (_find(stories, n(1))['liked'] ??= <int>{}) as Set; b['liked'] == true ? s.add(uid) : s.remove(uid); return {};
