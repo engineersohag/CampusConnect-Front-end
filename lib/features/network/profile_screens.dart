@@ -113,7 +113,7 @@ class ProfileScreen extends StatelessWidget {
         child: Scaffold(
           backgroundColor: C.grey,
           bottomNavigationBar: const SutroNav(1),
-          body: Loader<User>(
+          body: StatusShade(cover: 112, child: Loader<User>(
             load: () => context.repos.people.one(id),
             topics: const ['profile', 'network'],
             waiting: const Center(child: Busy()),
@@ -133,7 +133,7 @@ class ProfileScreen extends StatelessWidget {
                 if (u.skills.isNotEmpty) ...[_skills(u), gap8],
               ],
             ),
-          ),
+          )),
         ),
       );
 }
@@ -219,7 +219,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       child: Scaffold(
         backgroundColor: C.grey,
         bottomNavigationBar: const SutroNav(null),
-        body: _tab == 'post'
+        body: StatusShade(cover: 112, child: _tab == 'post'
             ? PostFeed('/users/${me.id}/posts', header: top, onRefresh: context.session.reloadMe, empty: 'Your posts will show here')
             : ListView(padding: EdgeInsets.zero, children: [
                 ...top,
@@ -244,7 +244,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           : GridView.count(shrinkWrap: true, padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 3, mainAxisSpacing: 3, crossAxisSpacing: 3, children: [for (final (i, u) in urls.indexed) InkWell(onTap: () => openPhotos(context, urls, i), child: AppImage(u, label: 'Photo'.tr))]);
                     },
                   ),
-              ]),
+              ])),
       ),
     );
   }

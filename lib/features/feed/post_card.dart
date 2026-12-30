@@ -25,8 +25,11 @@ void reactTo(BuildContext context, Post p, String? type) => context.attempt(() =
 
 /// One post in a list. Always reads the newest copy from [PostStore].
 class PostCard extends StatelessWidget {
-  const PostCard(this.id, {super.key, this.full = false});
+  const PostCard(this.id, {super.key, this.full = false, this.inPlace = false});
   final int id;
+
+  /// True on the page of a group or community, where its name is already on top.
+  final bool inPlace;
 
   /// True on the post page: no action row, the text is not a link.
   final bool full;
@@ -35,14 +38,14 @@ class PostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final post = context.select<PostStore, Post?>((s) => s.gone(id) ? null : s[id]);
     if (post == null) return const SizedBox();
-    if (post.kind == 'notice') return _Notice(post);
-    if (post.kind == 'event') return _Event(post);
+    if (post.kind == 'notice') return _Notice(post, inPlace);
+    if (post.kind == 'event') return _Event(post, inPlace);
     return Material(
       color: Colors.white,
       child: InkWell(
         onTap: full ? null : () => context.push('/post/$id'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          PostHead(post, menu: !full),
+          PostHead(post, menu: !full, inPlace: inPlace),
           if (post.poll == null && post.text.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 10), child: full ? SelectableText(post.text, style: const TextStyle(height: 1.5)) : _Text(post.text)),
           if (post.poll != null) PollView(post),
           if (post.shared != null) SharedPost(post.shared!),
@@ -55,29 +58,44 @@ class PostCard extends StatelessWidget {
   }
 }
 
+/// A post of a group or community leads with the name of that place, with the writer under it.
+/// A post of a person leads with the person.
 class PostHead extends StatelessWidget {
-  const PostHead(this.post, {super.key, this.menu = true});
+  const PostHead(this.post, {super.key, this.menu = true, this.inPlace = false});
   final Post post;
-  final bool menu;
+  final bool menu, inPlace;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 14, menu ? 8 : 16, 0),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          InkWell(customBorder: const CircleBorder(), onTap: () => openProfile(context, post.author.id), child: Avatar(post.author, size: 50)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              InkWell(onTap: () => openProfile(context, post.author.id), child: NameRow(post.author)),
-              Muted(post.author.subtitle, lines: 1),
-              InkWell(
-                onTap: post.placeId == null ? null : () => context.push('/${post.placeType}/${post.placeId}'),
-                child: Muted([if (post.waiting) 'Waiting for a group admin'.tr, if (post.pinned) 'Pinned post'.tr, post.placeName == null ? ago(post.at) : '{0} in {1}'.trf([ago(post.at), post.placeName])].join(', '), size: 13, lines: 1),
-              ),
+  Widget build(BuildContext context) {
+    final place = !inPlace && post.placeId != null && post.placeName != null, community = post.placeType == 'community';
+    void author() => openProfile(context, post.author.id);
+    void open() => context.push('/${post.placeType}/${post.placeId}');
+    final when = [if (post.waiting) 'Waiting for a group admin'.tr, if (post.pinned) 'Pinned post'.tr, ago(post.at), if (place) (community ? 'Community post' : 'Group post').tr].join(', ');
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 14, menu ? 8 : 16, 0),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (place)
+          SizedBox.square(
+            dimension: 54,
+            child: Stack(children: [
+              InkWell(onTap: open, child: Container(width: 46, height: 46, decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(10)), child: Icon(community ? LucideIcons.school : LucideIcons.users, size: 24, color: C.blue))),
+              Positioned(right: 0, bottom: 0, child: InkWell(customBorder: const CircleBorder(), onTap: author, child: Avatar(post.author, size: 30, ring: Colors.white, ringWidth: 2))),
             ]),
-          ),
-          if (menu) IconBtn(LucideIcons.ellipsis, 'More options', () => showPostOptions(context, post), color: C.muted),
-        ]),
-      );
+          )
+        else
+          InkWell(customBorder: const CircleBorder(), onTap: author, child: Avatar(post.author, size: 50)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (place) InkWell(onTap: open, child: Bold(post.placeName!, size: 17, lines: 2)),
+            InkWell(onTap: author, child: NameRow(post.author, size: place ? 15 : 16)),
+            if (!place) Muted(post.author.subtitle, lines: 1),
+            Muted(when, size: 13, lines: 1),
+          ]),
+        ),
+        if (menu) IconBtn(LucideIcons.ellipsis, 'More options', () => showPostOptions(context, post), color: C.muted),
+      ]),
+    );
+  }
 }
 
 /// Long posts open with "See more".
@@ -313,27 +331,29 @@ class ReactionPicker extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice(this.post);
+  const _Notice(this.post, this.inPlace);
   final Post post;
+  final bool inPlace;
   @override
   Widget build(BuildContext context) => Material(
         color: const Color(0xFFFFF6E3),
         child: InkWell(
           onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.megaphone, size: 25, color: C.brown), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted('${post.author.name}, ${ago(post.at)}'), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.megaphone, size: 25, color: C.brown), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted('${post.author.name}, ${ago(post.at)}'), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
         ),
       );
 }
 
 class _Event extends StatelessWidget {
-  const _Event(this.post);
+  const _Event(this.post, this.inPlace);
   final Post post;
+  final bool inPlace;
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.white,
         child: InkWell(
           onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.calendar, size: 25, color: C.red), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(post.title, size: 18), Muted(post.text, size: 15), Muted(post.author.name), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.calendar, size: 25, color: C.red), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 18), Muted(post.text, size: 15), Muted(post.author.name), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
         ),
       );
 }

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sutro/app.dart' show SutroApp;
 import 'package:sutro/data/models.dart' show Role;
 import 'package:sutro/features/feed/story_canvas.dart';
-import 'package:sutro/widgets/common.dart' show SButton, Section;
+import 'package:sutro/widgets/common.dart' show Ctx, SButton, Section;
 import 'support.dart';
 
 void main() {
@@ -102,6 +102,41 @@ void main() {
     await settle(t);
     expect(app.backend.posts.last['text'], 'Only for the irrigation team');
     expect(app.backend.posts.last['group'], 3);
+    await closeApp(t);
+  });
+
+  testWidgets('group and community posts are not on the profile, and lead with the place name elsewhere', (t) async {
+    final app = await openApp(t, user: 1, at: '/home');
+    final r = app.session.repos.posts;
+    await r.create({'text': 'From the community', 'community_id': 1});
+    await r.create({'text': 'From the group', 'group_id': 3});
+    await r.create({'text': 'From my profile'});
+    expect([for (final p in (await r.list('/users/1/posts')).items) p.text], allOf(contains('From my profile'), isNot(contains('From the community')), isNot(contains('From the group'))));
+    final page = t.element(find.byType(Scaffold).first);
+    page.bus.bump('posts');
+    await settle(t);
+    expect(find.text('From the group'), findsOneWidget);
+    expect(find.text('Smart irrigation team'), findsOneWidget);
+    expect(find.text('Just now, Group post'), findsOneWidget);
+    // Inside the group itself its name is not repeated on every post.
+    GoRouter.of(page).push('/group/3');
+    await settle(t);
+    expect(find.text('Just now, Group post'), findsNothing);
+    await closeApp(t);
+  });
+
+  testWidgets('the profile does not run under the status bar when it scrolls', (t) async {
+    t.view.padding = const FakeViewPadding(top: 30);
+    addTearDown(t.view.resetPadding);
+    await openApp(t, user: 1, at: '/me');
+    final shade = find.byKey(const ValueKey('status bar shade'));
+    expect(shade, findsNothing);
+    await t.drag(find.byType(CustomScrollView).last, const Offset(0, -300));
+    await settle(t);
+    expect(t.getRect(shade).height, 30);
+    await t.drag(find.byType(CustomScrollView).last, const Offset(0, 600));
+    await settle(t);
+    expect(shade, findsNothing);
     await closeApp(t);
   });
 

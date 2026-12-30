@@ -175,6 +175,36 @@ class HeaderBox extends StatelessWidget implements PreferredSizeWidget {
       );
 }
 
+/// For pages that start with a cover photo and no bar. When the cover has scrolled away,
+/// this puts white behind the clock and icons of the phone, so the page does not run through them.
+class StatusShade extends StatefulWidget {
+  const StatusShade({super.key, required this.cover, required this.child});
+
+  /// Height of the cover without the status bar.
+  final double cover;
+  final Widget child;
+  @override
+  State<StatusShade> createState() => _StatusShadeState();
+}
+
+class _StatusShadeState extends State<StatusShade> {
+  bool _on = false;
+
+  bool _see(ScrollMetrics m, int depth) {
+    if (depth == 0 && m.axis == Axis.vertical && (m.pixels > widget.cover) != _on) setState(() => _on = !_on);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) => _see(n.metrics, n.depth),
+          child: NotificationListener<ScrollUpdateNotification>(onNotification: (n) => _see(n.metrics, n.depth), child: widget.child),
+        ),
+        if (_on) Positioned(key: const ValueKey('status bar shade'), top: 0, left: 0, right: 0, height: MediaQuery.paddingOf(context).top, child: const ColoredBox(color: Colors.white)),
+      ]);
+}
+
 class Section extends StatelessWidget {
   const Section({super.key, this.title, this.trailing, required this.children, this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 14)});
   final String? title;

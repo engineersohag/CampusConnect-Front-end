@@ -107,7 +107,7 @@ class _PostFeedState extends State<PostFeed> {
             SliverList.builder(
               itemCount: _ids.length,
               itemBuilder: (_, i) => Column(key: ValueKey(_ids[i]), children: [
-                _Spaced(_ids[i]),
+                _Spaced(_ids[i], widget.source.startsWith('/groups/') || widget.source.startsWith('/communities/')),
                 if (widget.ads && (i + 1 == after || (i + 1 > after && (i + 1 - after) % every == 0))) AdBox(AdPlace.feed, key: ValueKey('ad$i')),
               ]),
             ),
@@ -120,8 +120,9 @@ class _PostFeedState extends State<PostFeed> {
 }
 
 class _Spaced extends StatelessWidget {
-  const _Spaced(this.id);
+  const _Spaced(this.id, this.inPlace);
   final int id;
+  final bool inPlace;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: context.posts, builder: (c, _) => c.posts.gone(id) ? const SizedBox(width: double.infinity) : Padding(padding: const EdgeInsets.only(bottom: 8), child: PostCard(id)));
+  Widget build(BuildContext context) => ListenableBuilder(listenable: context.posts, builder: (c, _) => c.posts.gone(id) ? const SizedBox(width: double.infinity) : Padding(padding: const EdgeInsets.only(bottom: 8), child: PostCard(id, inPlace: inPlace)));
 }
