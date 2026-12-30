@@ -60,7 +60,12 @@ class Session extends ChangeNotifier {
     } catch (_) {
       // Pick lists load again when sign up opens; ads simply stay off.
     }
-    final t = await store.read();
+    String? t;
+    try {
+      t = await store.read().timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Some phones lose the key of the safe storage. The member logs in again.
+    }
     if (t == null) return _set(SessionStatus.loggedOut);
     repos.api.token = t;
     try {
