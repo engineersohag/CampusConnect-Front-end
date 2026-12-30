@@ -14,6 +14,7 @@ import '../../widgets/app_image.dart';
 import '../../widgets/common.dart';
 import '../../widgets/photo_pick.dart';
 import '../auth/verify_screens.dart' show localUrl;
+import 'people_sheet.dart';
 import 'story_canvas.dart';
 import 'video_screens.dart';
 
@@ -187,6 +188,26 @@ class _PlayerState extends State<_Player> with SingleTickerProviderStateMixin {
             ),
           ),
           const Spacer(),
+          if (_mine)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Material(
+                  color: _shade,
+                  borderRadius: BorderRadius.circular(22),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: () async {
+                      _hold();
+                      await showViewers(context, s.id);
+                      if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? true)) _go();
+                    },
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12), child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [const Icon(LucideIcons.eye, size: 20, color: Colors.white), Text(s.views == 0 ? 'Not seen yet'.tr : s.views == 1 ? 'Seen by 1 person'.tr : 'Seen by {0} people'.trf([s.views]), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, height: 1.2))])),
+                  ),
+                ),
+              ),
+            ),
           if (layout == null && s.mediaUrl != null && s.text.isNotEmpty || !_mine)
             Container(
               width: double.infinity,
@@ -489,7 +510,7 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
             left: 0,
             right: 0,
             bottom: 14,
-            child: IgnorePointer(child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 120), width: _onBin ? 70 : 56, height: _onBin ? 70 : 56, decoration: BoxDecoration(shape: BoxShape.circle, color: _onBin ? C.red : _dark, border: Border.all(color: Colors.white, width: 1.5)), child: const Icon(LucideIcons.trash2, color: Colors.white)))),
+            child: IgnorePointer(child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 120), width: _onBin ? 70 : 56, height: _onBin ? 70 : 56, decoration: BoxDecoration(shape: BoxShape.circle, color: _onBin ? C.redFill : _dark, border: Border.all(color: Colors.white, width: 1.5)), child: const Icon(LucideIcons.trash2, color: Colors.white)))),
           )
         else if (_file != null && _edit == null)
           Positioned(left: 12, right: 12, bottom: 10, child: IgnorePointer(child: Text('Move with one finger. Resize and turn with two.'.tr, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, shadows: [Shadow(blurRadius: 6)])))),
@@ -503,7 +524,7 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
               Padding(
                 padding: const EdgeInsets.all(8),
                 child: Row(children: [
-                  IconBtn(LucideIcons.squareDashedBottom, 'Colour behind the text', () => setState(() => t.box = !t.box), color: Colors.white, bg: t.box ? C.blue : _dark),
+                  IconBtn(LucideIcons.squareDashedBottom, 'Colour behind the text', () => setState(() => t.box = !t.box), color: Colors.white, bg: t.box ? C.blueFill : _dark),
                   const Spacer(),
                   SButton.small('Done'.tr, _done, kind: Btn.white),
                 ]),

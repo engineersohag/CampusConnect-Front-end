@@ -97,7 +97,7 @@ class _AdBoxState extends State<AdBox> with AutomaticKeepAliveClientMixin {
         },
         onAdFailedToLoad: (ad, _) => ad.dispose(),
       ),
-      nativeTemplateStyle: NativeTemplateStyle(templateType: widget.big ? TemplateType.medium : TemplateType.small, mainBackgroundColor: Colors.white, cornerRadius: 0, callToActionTextStyle: text(Colors.white, 15, bg: C.blue), primaryTextStyle: text(C.ink, 16), secondaryTextStyle: text(C.muted, 14), tertiaryTextStyle: text(C.muted, 14)),
+      nativeTemplateStyle: NativeTemplateStyle(templateType: widget.big ? TemplateType.medium : TemplateType.small, mainBackgroundColor: C.card, cornerRadius: 0, callToActionTextStyle: text(Colors.white, 15, bg: C.blueFill), primaryTextStyle: text(C.ink, 16), secondaryTextStyle: text(C.muted, 14), tertiaryTextStyle: text(C.muted, 14)),
     );
     await ad.load();
   }
@@ -116,12 +116,12 @@ class _AdBoxState extends State<AdBox> with AutomaticKeepAliveClientMixin {
     // On phones a real test ad loads. Elsewhere the sample version draws the place where it will be.
     final sample = AppConfig.useSample && !AdService.supported && AdService.allowed(context.watch<Session>(), widget.place);
     if (!_loaded && !sample) return const SizedBox();
-    final tag = Container(padding: const EdgeInsets.fromLTRB(7, 5, 7, 4), decoration: BoxDecoration(color: C.muted, borderRadius: BorderRadius.circular(4)), child: Text('Ad'.tr, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1, fontWeight: FontWeight.w700)));
+    final tag = Container(padding: const EdgeInsets.fromLTRB(7, 5, 7, 4), decoration: BoxDecoration(color: C.mutedFill, borderRadius: BorderRadius.circular(4)), child: Text('Ad'.tr, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1, fontWeight: FontWeight.w700)));
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.white,
-        shape: const Border(top: BorderSide(color: Color(0xFFC9CDD2), width: 3), bottom: BorderSide(color: Color(0xFFC9CDD2), width: 3)),
+        color: C.card,
+        shape: Border(top: BorderSide(color: C.pick(0xFFC9CDD2, 0xFF39414B), width: 3), bottom: BorderSide(color: C.pick(0xFFC9CDD2, 0xFF39414B), width: 3)),
         child: switch (_view) {
           _AdView.gone => Padding(padding: const EdgeInsets.fromLTRB(16, 6, 8, 6), child: Row(children: [Expanded(child: Muted('Ad hidden'.tr, size: 15)), SButton.small('Undo'.tr, () => _to(_AdView.ad), kind: Btn.quiet)])),
           _AdView.why => Padding(
@@ -144,8 +144,8 @@ class _AdBoxState extends State<AdBox> with AutomaticKeepAliveClientMixin {
   Widget _placeholder() => Container(
         height: widget.big ? 190 : 84,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-        decoration: BoxDecoration(color: const Color(0xFFF3D9C2), borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(color: C.pick(0xFFF3D9C2, 0xFF4A3015), borderRadius: BorderRadius.circular(8)),
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(spacing: 14, children: [const Icon(LucideIcons.calculator, size: 34, color: C.brown), Expanded(child: Text('A Google ad shows here on a phone'.tr, style: const TextStyle(fontWeight: FontWeight.w600)))]),
+        child: Row(spacing: 14, children: [Icon(LucideIcons.calculator, size: 34, color: C.brown), Expanded(child: Text('A Google ad shows here on a phone'.tr, style: const TextStyle(fontWeight: FontWeight.w600)))]),
       );
 }

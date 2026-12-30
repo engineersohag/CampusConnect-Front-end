@@ -77,7 +77,7 @@ List<Widget> _workAndSchool(User u) => [
 
 Widget _skills(User u) => Section(title: 'Skills'.tr, children: [
       const SizedBox(height: 10),
-      Wrap(spacing: 8, runSpacing: 8, children: [for (final s in u.skills) Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(18)), child: Text(s.tr, style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: C.navy)))]),
+      Wrap(spacing: 8, runSpacing: 8, children: [for (final s in u.skills) Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(18)), child: Text(s.tr, style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: C.navyInk)))]),
     ]);
 
 /// Another member's profile.
@@ -109,7 +109,7 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: darkBars,
+        value: pageBars,
         child: Scaffold(
           backgroundColor: C.grey,
           bottomNavigationBar: const SutroNav(1),
@@ -167,7 +167,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     if (me.role == Role.student && me.semester != null) {
       final n = me.semester!, at = me.nextSemesterAt;
       return Material(
-        color: Colors.white,
+        color: C.card,
         child: InkWell(
           onTap: () => context.push('/badges'),
           child: Padding(
@@ -175,7 +175,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             child: Row(spacing: 14, children: [
               SutroBadge(BadgeKind.semester, semester: n, size: 56),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold('{0} of 8 semesters'.trf([n])), if (at != null) Muted(n == 8 ? 'You become alumni on {0}'.trf([longDate(at)]) : '{0} semester starts on {1}'.trf([ordinal(n + 1), longDate(at)]))])),
-              const Icon(LucideIcons.chevronRight, size: 20, color: C.muted),
+              Icon(LucideIcons.chevronRight, size: 20, color: C.muted),
             ]),
           ),
         ),
@@ -188,7 +188,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(spacing: 14, children: [
         const SutroBadge(BadgeKind.alumniVerified, size: 58),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold((wait ? 'Your card is with an admin' : 'Get your verified badge').tr), Muted((wait ? 'We notify you when it is ready.' : 'Send your roll and one card photo').tr, color: const Color(0xFF5B2C00))])),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold((wait ? 'Your card is with an admin' : 'Get your verified badge').tr), Muted((wait ? 'We notify you when it is ready.' : 'Send your roll and one card photo').tr, color: C.pick(0xFF5B2C00, 0xFFF5CFA0))])),
         if (!wait) SButton.small('Verify'.tr, () => context.push('/alumni/verify'), kind: Btn.primary),
       ]),
     );
@@ -215,7 +215,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       if (_tab != 'media') gap8,
     ];
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: darkBars,
+      value: pageBars,
       child: Scaffold(
         backgroundColor: C.grey,
         bottomNavigationBar: const SutroNav(null),

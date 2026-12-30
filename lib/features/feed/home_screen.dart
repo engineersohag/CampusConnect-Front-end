@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../state/post_store.dart';
 import '../../state/session.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/badges.dart';
@@ -13,14 +14,49 @@ import '../shell.dart';
 import 'create_post.dart';
 import 'post_feed.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _scroll = ScrollController();
+  late final DataBus _bus = context.bus;
+  late int _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = _bus.version('home top');
+    _bus.addListener(_top);
+  }
+
+  /// Home was tapped while it was open: go to the top, or look for new posts when already there.
+  void _top() {
+    if (_bus.version('home top') == _seen) return;
+    _seen = _bus.version('home top');
+    if (_scroll.hasClients && _scroll.offset > 0) {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+    } else {
+      _bus..bump('posts')..bump('stories');
+    }
+  }
+
+  @override
+  void dispose() {
+    _bus.removeListener(_top);
+    _scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: C.grey,
         appBar: const HomeHeader(),
         body: PostFeed(
           '/feed',
+          controller: _scroll,
           ads: true,
           header: const [ComposeBox(), gap8, StoryStrip(), gap8],
           empty: 'Your feed is empty. Connect with people to see their posts.',
@@ -38,9 +74,9 @@ class ComposeBox extends StatelessWidget {
   final CreateArgs args;
   @override
   Widget build(BuildContext context) {
-    Widget b(IconData i, String l, Color c, VoidCallback go) => Expanded(child: InkWell(onTap: go, child: Container(constraints: const BoxConstraints(minHeight: 46), child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 7, children: [Icon(i, size: 21, color: c), Text(l.tr, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.muted))]))));
+    Widget b(IconData i, String l, Color c, VoidCallback go) => Expanded(child: InkWell(onTap: go, child: Container(constraints: const BoxConstraints(minHeight: 46), child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 7, children: [Icon(i, size: 21, color: c), Text(l.tr, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.muted))]))));
     return Material(
-      color: Colors.white,
+      color: C.card,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
         child: Column(spacing: 4, children: [
@@ -48,10 +84,10 @@ class ComposeBox extends StatelessWidget {
             Avatar(context.watch<Session>().me, size: 44),
             Expanded(
               child: Material(
-                shape: const StadiumBorder(side: BorderSide(color: C.border, width: 1.5)),
-                color: Colors.white,
+                shape: StadiumBorder(side: BorderSide(color: C.border, width: 1.5)),
+                color: C.card,
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(onTap: () => context.push('/create', extra: args), child: Container(constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(args.placeName == null ? 'Write something for your campus'.tr : 'Write something in {0}'.trf([args.placeName]), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontWeight: FontWeight.w500)))),
+                child: InkWell(onTap: () => context.push('/create', extra: args), child: Container(constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(args.placeName == null ? 'Write something for your campus'.tr : 'Write something in {0}'.trf([args.placeName]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.muted, fontWeight: FontWeight.w500)))),
               ),
             ),
           ]),
@@ -75,7 +111,7 @@ class StoryStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = context.watch<Session>().me;
     return Container(
-      color: Colors.white,
+      color: C.card,
       height: 112,
       child: Loader<List<StoryGroup>>(
         load: () => context.repos.stories.list(),
@@ -88,7 +124,7 @@ class StoryStrip extends StatelessWidget {
               'Your story'.tr,
               Stack(clipBehavior: Clip.none, children: [
                 Avatar(me, size: 64, ring: mine == null ? null : C.blue, ringWidth: 3),
-                Positioned(right: -3, bottom: -3, child: InkWell(onTap: () => context.push('/story/new'), child: Container(width: 24, height: 24, decoration: BoxDecoration(shape: BoxShape.circle, color: C.blue, border: Border.all(color: Colors.white, width: 2.5)), child: const Icon(LucideIcons.plus, size: 14, color: Colors.white)))),
+                Positioned(right: -3, bottom: -3, child: InkWell(onTap: () => context.push('/story/new'), child: Container(width: 24, height: 24, decoration: BoxDecoration(shape: BoxShape.circle, color: C.blueFill, border: Border.all(color: C.card, width: 2.5)), child: const Icon(LucideIcons.plus, size: 14, color: Colors.white)))),
               ]),
               () => context.push(mine == null ? '/story/new' : '/story/${me!.id}'),
             ),
@@ -96,7 +132,7 @@ class StoryStrip extends StatelessWidget {
               if (g != mine)
                 _item(
                   g.user.firstName,
-                  Container(width: 66, height: 66, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(width: 3, color: g.allSeen ? const Color(0xFFB9BDC4) : roleColor(g.user.role))), child: Avatar(g.user, size: 54)),
+                  Container(width: 66, height: 66, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(width: 3, color: g.allSeen ? C.pick(0xFFB9BDC4, 0xFF4A525E) : roleColor(g.user.role))), child: Avatar(g.user, size: 54)),
                   () => context.push('/story/${g.user.id}'),
                 ),
           ]);

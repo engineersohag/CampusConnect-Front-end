@@ -21,14 +21,14 @@ class AlumniWelcomeScreen extends StatelessWidget {
     final me = context.watch<Session>().me;
     if (me == null) return const Scaffold();
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: darkBars,
+      value: pageBars,
       child: Scaffold(
         body: SafeArea(
           child: FormPage(fill: true, children: [
             const Spacer(),
             const Center(child: PlayBadge(BadgeKind.alumni, size: 150)),
             H1('Welcome back, {0}'.trf([me.firstName]), align: TextAlign.center),
-            Text('You now have the alumni badge. Everyone can see that you passed from {0} in {1}.'.trf([me.institute, digits('${me.passingYear ?? ''}')]), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: C.muted)),
+            Text('You now have the alumni badge. Everyone can see that you passed from {0} in {1}.'.trf([me.institute, digits('${me.passingYear ?? ''}')]), textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: C.muted)),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: C.border, width: 1.5)),
@@ -77,7 +77,7 @@ class _AlumniVerifyScreenState extends State<AlumniVerifyScreen> {
         button: true,
         selected: on,
         child: Material(
-          color: on ? C.brownTint : Colors.white,
+          color: on ? C.brownTint : C.card,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: on ? C.brown : C.border, width: on ? 2 : 1.5)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(onTap: () => setState(() => _doc = d.$1), child: Container(constraints: const BoxConstraints(minHeight: 58), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: Row(spacing: 10, children: [Icon(d.$2, size: 22, color: on ? C.brown : C.muted), Expanded(child: Text(d.$3.tr, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.25)))]))),
@@ -95,9 +95,9 @@ class _AlumniVerifyScreenState extends State<AlumniVerifyScreen> {
       body: me.review == 'pending'
           ? FormPage(children: [
               const SizedBox(height: 50),
-              Center(child: Container(width: 112, height: 112, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.brownTint), child: const Icon(LucideIcons.hourglass, size: 52, color: C.brown))),
+              Center(child: Container(width: 112, height: 112, decoration: BoxDecoration(shape: BoxShape.circle, color: C.brownTint), child: Icon(LucideIcons.hourglass, size: 52, color: C.brown))),
               H1('Your card is with an admin'.tr, align: TextAlign.center),
-              Text('Keep using the app with your alumni badge. We notify you when the verified badge is ready.'.tr, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, color: C.muted)),
+              Text('Keep using the app with your alumni badge. We notify you when the verified badge is ready.'.tr, textAlign: TextAlign.center, style: TextStyle(fontSize: 17, color: C.muted)),
               if (AppConfig.useSample)
                 AsyncButton('See approved screen'.tr, () async {
                   final s = context.session, go = GoRouter.of(context);
@@ -111,7 +111,7 @@ class _AlumniVerifyScreenState extends State<AlumniVerifyScreen> {
           : Form(
               key: _form,
               child: FormPage(gap: 14, children: [
-                if (me.review == 'rejected') Note(LucideIcons.circleAlert, 'The last photo was not accepted. Send a clear one and we check again.'.tr, bg: C.redTint, fg: const Color(0xFF7D141B)),
+                if (me.review == 'rejected') Note(LucideIcons.circleAlert, 'The last photo was not accepted. Send a clear one and we check again.'.tr, bg: C.redTint, fg: C.pick(0xFF7D141B, 0xFFFFC9CC)),
                 Row(spacing: 14, children: [const SutroBadge(BadgeKind.alumniVerified), Expanded(child: Text('Send one photo. Your account keeps working while an admin checks it.'.tr))]),
                 Field('Board roll number'.tr, _roll, hint: '6 digit roll'.tr, icon: LucideIcons.hash, type: TextInputType.number, maxLength: 6, optional: true, validate: rollOptional, help: 'Forgot it? Leave this empty, the photo is enough.'.tr),
                 FieldLabel('Which card do you have?'.tr),

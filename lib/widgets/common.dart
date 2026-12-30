@@ -1,3 +1,6 @@
+import '../core/config.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/gestures.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -68,11 +71,11 @@ class SButton extends StatelessWidget {
     final (bg, fg, side) = off
         ? (C.disabled, C.muted, null)
         : switch (kind) {
-            Btn.primary => (C.blue, Colors.white, null),
-            Btn.outline => (Colors.white, C.blue, C.blue),
-            Btn.plain => (Colors.white, C.ink, C.border),
+            Btn.primary => (C.blueFill, Colors.white, null),
+            Btn.outline => (C.card, C.blue, C.blue),
+            Btn.plain => (C.card, C.ink, C.border),
             Btn.quiet => (Colors.transparent, C.blue, null),
-            Btn.danger => (Colors.white, C.red, C.red),
+            Btn.danger => (C.card, C.red, C.red),
             Btn.white => (Colors.white, C.navy, null),
             Btn.ghost => (Colors.transparent, Colors.white, Colors.white),
           };
@@ -125,15 +128,14 @@ class _AsyncButtonState extends State<AsyncButton> {
 }
 
 class IconBtn extends StatelessWidget {
-  const IconBtn(this.icon, this.label, this.onTap, {super.key, this.color = C.ink, this.bg, this.size = 24});
+  const IconBtn(this.icon, this.label, this.onTap, {super.key, this.color, this.bg, this.size = 24});
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  final Color color;
-  final Color? bg;
+  final Color? color, bg;
   final double size;
   @override
-  Widget build(BuildContext context) => IconButton(onPressed: onTap, tooltip: label.tr, icon: Icon(icon, size: size, color: color), padding: EdgeInsets.zero, constraints: const BoxConstraints.tightFor(width: 44, height: 44), style: IconButton.styleFrom(backgroundColor: bg, tapTargetSize: MaterialTapTargetSize.shrinkWrap));
+  Widget build(BuildContext context) => IconButton(onPressed: onTap, tooltip: label.tr, icon: Icon(icon, size: size, color: color ?? C.ink), padding: EdgeInsets.zero, constraints: const BoxConstraints.tightFor(width: 44, height: 44), style: IconButton.styleFrom(backgroundColor: bg, tapTargetSize: MaterialTapTargetSize.shrinkWrap));
 }
 
 /// White header with a back arrow.
@@ -154,7 +156,7 @@ class TopBar extends StatelessWidget implements PreferredSizeWidget {
           Expanded(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Semantics(header: true, child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.2))),
-              if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.muted, height: 1.2)),
+              if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: C.muted, height: 1.2)),
             ]),
           ),
           ...actions,
@@ -170,8 +172,8 @@ class HeaderBox extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(56);
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: darkBars,
-        child: Material(color: Colors.white, shape: const Border(bottom: BorderSide(color: C.line)), child: SafeArea(bottom: false, child: SizedBox(height: 56, child: Padding(padding: padding, child: child)))),
+        value: pageBars,
+        child: Material(color: C.card, shape: Border(bottom: BorderSide(color: C.line)), child: SafeArea(bottom: false, child: SizedBox(height: 56, child: Padding(padding: padding, child: child)))),
       );
 }
 
@@ -201,7 +203,7 @@ class _StatusShadeState extends State<StatusShade> {
           onNotification: (n) => _see(n.metrics, n.depth),
           child: NotificationListener<ScrollUpdateNotification>(onNotification: (n) => _see(n.metrics, n.depth), child: widget.child),
         ),
-        if (_on) Positioned(key: const ValueKey('status bar shade'), top: 0, left: 0, right: 0, height: MediaQuery.paddingOf(context).top, child: const ColoredBox(color: Colors.white)),
+        if (_on) Positioned(key: const ValueKey('status bar shade'), top: 0, left: 0, right: 0, height: MediaQuery.paddingOf(context).top, child: ColoredBox(color: C.card)),
       ]);
 }
 
@@ -213,7 +215,7 @@ class Section extends StatelessWidget {
   final EdgeInsets padding;
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
+        color: C.card,
         child: Padding(
           padding: padding,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -242,14 +244,14 @@ class H2 extends StatelessWidget {
 }
 
 class Muted extends StatelessWidget {
-  const Muted(this.text, {super.key, this.size = 14, this.align, this.lines, this.color = C.muted});
+  const Muted(this.text, {super.key, this.size = 14, this.align, this.lines, this.color});
   final String text;
   final double size;
   final TextAlign? align;
   final int? lines;
-  final Color color;
+  final Color? color;
   @override
-  Widget build(BuildContext context) => Text(text, textAlign: align, maxLines: lines, overflow: lines == null ? null : TextOverflow.ellipsis, style: TextStyle(fontSize: size, color: color, height: 1.35));
+  Widget build(BuildContext context) => Text(text, textAlign: align, maxLines: lines, overflow: lines == null ? null : TextOverflow.ellipsis, style: TextStyle(fontSize: size, color: color ?? C.muted, height: 1.35));
 }
 
 class Bold extends StatelessWidget {
@@ -267,7 +269,7 @@ class LinkText extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.blue, height: 1.4))));
+  Widget build(BuildContext context) => InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.blue, height: 1.4))));
 }
 
 /// Name with the role tag. The name shortens first.
@@ -306,12 +308,12 @@ class PersonRow extends StatelessWidget {
 void openProfile(BuildContext context, int id) => context.push(id == context.session.me?.id ? '/me' : '/profile/$id');
 
 class MenuLine extends StatelessWidget {
-  const MenuLine(this.icon, this.title, this.onTap, {super.key, this.sub, this.color = C.ink, this.arrow = true});
+  const MenuLine(this.icon, this.title, this.onTap, {super.key, this.sub, this.color, this.arrow = true});
   final IconData icon;
   final String title;
   final String? sub;
   final VoidCallback onTap;
-  final Color color;
+  final Color? color;
   final bool arrow;
   @override
   Widget build(BuildContext context) => InkWell(
@@ -319,10 +321,10 @@ class MenuLine extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 54),
           child: Row(children: [
-            Icon(icon, size: 23, color: color),
+            Icon(icon, size: 23, color: color ?? C.ink),
             const SizedBox(width: 14),
-            Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: color, height: 1.3)), if (sub != null) Muted(sub!)])),
-            if (arrow) const Icon(LucideIcons.chevronRight, size: 19, color: C.muted),
+            Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: color ?? C.ink, height: 1.3)), if (sub != null) Muted(sub!)])),
+            if (arrow) Icon(LucideIcons.chevronRight, size: 19, color: C.muted),
           ]),
         ),
       );
@@ -341,7 +343,7 @@ class SwitchLine extends StatelessWidget {
           child: Row(children: [
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: TextStyle(fontWeight: bold ? FontWeight.w700 : null, height: 1.35)), if (sub != null) Muted(sub!)])),
             const SizedBox(width: 12),
-            Switch(value: value, onChanged: onChanged, activeThumbColor: Colors.white, activeTrackColor: C.blue, inactiveThumbColor: Colors.white, inactiveTrackColor: const Color(0xFF7A828E), trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent), thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.white))),
+            Switch(value: value, onChanged: onChanged, activeThumbColor: Colors.white, activeTrackColor: C.blueFill, inactiveThumbColor: Colors.white, inactiveTrackColor: const Color(0xFF7A828E), trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent), thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.white))),
           ]),
         ),
       );
@@ -355,8 +357,8 @@ class TabsRow extends StatelessWidget {
   final ValueChanged<String> onChanged;
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        shape: const Border(bottom: BorderSide(color: C.line)),
+        color: C.card,
+        shape: Border(bottom: BorderSide(color: C.line)),
         child: Row(children: [
           for (final e in items.entries)
             Expanded(
@@ -396,7 +398,7 @@ class ChipsRow extends StatelessWidget {
                 button: true,
                 selected: e.key == value,
                 child: Material(
-                  color: e.key == value ? C.teal : Colors.white,
+                  color: e.key == value ? C.tealFill : C.card,
                   shape: StadiumBorder(side: BorderSide(color: e.key == value ? C.teal : C.border, width: 1.5)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(onTap: () => onChanged(e.key), child: Container(constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 15), child: Text(e.value.tr, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.2, color: e.key == value ? Colors.white : C.muted)))),
@@ -468,7 +470,7 @@ class FieldLabel extends StatelessWidget {
   final String text;
   final bool optional;
   @override
-  Widget build(BuildContext context) => Text.rich(TextSpan(text: text, children: [if (optional) TextSpan(text: ' (${'optional'.tr})', style: const TextStyle(fontWeight: FontWeight.w400, color: C.muted))]), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4));
+  Widget build(BuildContext context) => Text.rich(TextSpan(text: text, children: [if (optional) TextSpan(text: ' (${'optional'.tr})', style: TextStyle(fontWeight: FontWeight.w400, color: C.muted))]), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4));
 }
 
 class Pick extends StatelessWidget {
@@ -488,10 +490,10 @@ class Pick extends StatelessWidget {
           key: ValueKey('$label$value${options.length}'),
           initialValue: options.contains(value) ? value : null,
           isExpanded: true,
-          icon: const Icon(LucideIcons.chevronDown, size: 20, color: C.muted),
-          hint: Text('Choose'.tr, style: const TextStyle(color: C.muted, fontFamily: 'AnekBangla')),
-          style: const TextStyle(fontFamily: 'AnekBangla', fontSize: 16, color: C.ink, height: 1.4),
-          dropdownColor: Colors.white,
+          icon: Icon(LucideIcons.chevronDown, size: 20, color: C.muted),
+          hint: Text('Choose'.tr, style: TextStyle(color: C.muted, fontFamily: 'AnekBangla')),
+          style: TextStyle(fontFamily: 'AnekBangla', fontSize: 16, color: C.ink, height: 1.4),
+          dropdownColor: C.card,
           autovalidateMode: AutovalidateMode.onUserInteractionIfError,
           validator: (v) => optional || v != null ? null : 'Choose one'.tr,
           items: [for (final o in options) DropdownMenuItem(value: o, child: Text(names?[o] ?? digits(o.tr), maxLines: 1, overflow: TextOverflow.ellipsis))],
@@ -512,12 +514,12 @@ class ChoiceTile extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? C.tint : Colors.white,
+          color: selected ? C.tint : C.card,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: selected ? C.blue : C.border, width: selected ? 2 : 1.5)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Row(children: [Icon(icon, size: 23, color: selected ? C.blue : C.muted), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(title), Muted(sub)]))])),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Row(children: [Icon(icon, size: 23, color: selected ? C.blue : C.muted), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(title), if (sub.isNotEmpty) Muted(sub)]))])),
           ),
         ),
       );
@@ -553,20 +555,19 @@ class _SearchBoxState extends State<SearchBox> {
           _wait = Timer(const Duration(milliseconds: 350), () => widget.onChanged(v.trim()));
         },
         style: const TextStyle(fontSize: 16, height: 1.3),
-        decoration: InputDecoration(hintText: widget.hint, filled: true, fillColor: C.tint, contentPadding: const EdgeInsets.symmetric(vertical: 11), prefixIcon: const Icon(LucideIcons.search, size: 19, color: C.muted), prefixIconConstraints: const BoxConstraints(minWidth: 42), border: _b, enabledBorder: _b, focusedBorder: _b),
+        decoration: InputDecoration(hintText: widget.hint, filled: true, fillColor: C.tint, contentPadding: const EdgeInsets.symmetric(vertical: 11), prefixIcon: Icon(LucideIcons.search, size: 19, color: C.muted), prefixIconConstraints: const BoxConstraints(minWidth: 42), border: _b, enabledBorder: _b, focusedBorder: _b),
       );
   static final _b = OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none);
 }
 
 /// Coloured message box.
 class Note extends StatelessWidget {
-  const Note(this.icon, this.text, {super.key, this.bg = C.grey, this.fg = C.ink, this.iconColor});
+  const Note(this.icon, this.text, {super.key, this.bg, this.fg, this.iconColor});
   final IconData icon;
   final String text;
-  final Color bg, fg;
-  final Color? iconColor;
+  final Color? bg, fg, iconColor;
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, size: 23, color: iconColor ?? fg), const SizedBox(width: 12), Expanded(child: Text(text, style: TextStyle(fontSize: 15, height: 1.4, color: fg)))]));
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: bg ?? C.pick(0xFFEFEFEC, 0xFF262C34), borderRadius: BorderRadius.circular(8)), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, size: 23, color: iconColor ?? fg ?? C.ink), const SizedBox(width: 12), Expanded(child: Text(text, style: TextStyle(fontSize: 15, height: 1.4, color: fg ?? C.ink)))]));
 }
 
 class EmptyState extends StatelessWidget {
@@ -579,7 +580,8 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 44),
         child: Column(children: [
-          Container(width: 72, height: 72, decoration: const BoxDecoration(color: C.tint, shape: BoxShape.circle), child: Icon(icon, size: 32, color: C.blue)),
+          const SizedBox(width: double.infinity),
+          Container(width: 72, height: 72, decoration: BoxDecoration(color: C.tint, shape: BoxShape.circle), child: Icon(icon, size: 32, color: C.blue)),
           const SizedBox(height: 14),
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3)),
           if (sub != null) Padding(padding: const EdgeInsets.only(top: 4), child: Muted(sub!, size: 15, align: TextAlign.center)),
@@ -591,7 +593,7 @@ class EmptyState extends StatelessWidget {
 class Busy extends StatelessWidget {
   const Busy({super.key});
   @override
-  Widget build(BuildContext context) => const Padding(padding: EdgeInsets.all(36), child: Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: C.blue))));
+  Widget build(BuildContext context) => Padding(padding: EdgeInsets.all(36), child: Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: C.blue))));
 }
 
 class ErrorRetry extends StatelessWidget {
@@ -602,6 +604,119 @@ class ErrorRetry extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = error;
     return EmptyState(e is ApiException && e.offline ? LucideIcons.wifiOff : LucideIcons.circleAlert, (e is ApiException ? e.message : 'Something went wrong. Please try again.').tr, action: 'Try again'.tr, onAction: retry);
+  }
+}
+
+final _url = RegExp(r'https?://[^\s<>"]*[^\s<>".,;:!?\)\]।]');
+
+/// The first web address in [text].
+String? firstLink(String text) => _url.firstMatch(text)?[0];
+
+/// Links to Sutro itself open inside the app, others in the browser.
+void openLink(BuildContext context, String url) {
+  final u = Uri.tryParse(url);
+  if (u == null) return;
+  if (u.host == Uri.parse(AppConfig.shareBaseUrl).host && RegExp(r'^/(post|group|community|profile|video)/\d+$').hasMatch(u.path)) {
+    context.push(u.path);
+  } else {
+    context.attempt(() => launchUrl(u, mode: LaunchMode.externalApplication));
+  }
+}
+
+/// Text in which web addresses can be tapped.
+class LinkedText extends StatefulWidget {
+  const LinkedText(this.text, {super.key, this.style, this.maxLines, this.select = false});
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+
+  /// Lets people mark and copy a part of it.
+  final bool select;
+  @override
+  State<LinkedText> createState() => _LinkedTextState();
+}
+
+class _LinkedTextState extends State<LinkedText> {
+  final _taps = <TapGestureRecognizer>[];
+  void _clear() {
+    for (final t in _taps) {
+      t.dispose();
+    }
+    _taps.clear();
+  }
+
+  @override
+  void dispose() {
+    _clear();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.text, parts = <InlineSpan>[];
+    _clear();
+    var at = 0;
+    for (final m in _url.allMatches(t)) {
+      if (m.start > at) parts.add(TextSpan(text: t.substring(at, m.start)));
+      final tap = TapGestureRecognizer()..onTap = () => openLink(context, m[0]!);
+      _taps.add(tap);
+      parts.add(TextSpan(text: m[0], style: TextStyle(color: C.blue, fontWeight: FontWeight.w600), recognizer: tap));
+      at = m.end;
+    }
+    if (parts.isEmpty) return widget.select ? SelectableText(t, style: widget.style) : Text(t, style: widget.style, maxLines: widget.maxLines, overflow: widget.maxLines == null ? null : TextOverflow.ellipsis);
+    if (at < t.length) parts.add(TextSpan(text: t.substring(at)));
+    final span = TextSpan(children: parts);
+    return widget.select ? SelectableText.rich(span, style: widget.style) : Text.rich(span, style: widget.style, maxLines: widget.maxLines, overflow: widget.maxLines == null ? null : TextOverflow.ellipsis);
+  }
+}
+
+/// Grey shapes of two posts, shown while the first posts load.
+class PostsLoading extends StatefulWidget {
+  const PostsLoading({super.key});
+  @override
+  State<PostsLoading> createState() => _PostsLoadingState();
+}
+
+class _PostsLoadingState extends State<PostsLoading> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // People who turned animations off on the phone see it stand still.
+    MediaQuery.disableAnimationsOf(context) ? _c.value = 0 : _c.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = C.pick(0xFFE4E6E9, 0xFF2A313A);
+    Widget bar(double w, double h) => Container(width: w, height: h, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)));
+    return Semantics(
+      label: 'Loading'.tr,
+      child: Column(children: [
+        for (var i = 0; i < 2; i++)
+          Container(
+            color: C.card,
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(16),
+            child: FadeTransition(
+              opacity: Tween(begin: 1.0, end: .5).animate(_c),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+                Row(spacing: 12, children: [Container(width: 50, height: 50, decoration: BoxDecoration(color: color, shape: BoxShape.circle)), Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [bar(150, 14), bar(95, 11)])]),
+                bar(double.infinity, 13),
+                bar(210, 13),
+                bar(double.infinity, 150),
+              ]),
+            ),
+          ),
+      ]),
+    );
   }
 }
 
@@ -675,7 +790,7 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) => showModa
       builder: (c) => SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(16, 10, 16, 16 + MediaQuery.viewInsetsOf(c).bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: const Color(0xFFC4C7CC), borderRadius: BorderRadius.circular(2)))), builder(c)]),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: C.pick(0xFFC4C7CC, 0xFF4A525E), borderRadius: BorderRadius.circular(2)))), builder(c)]),
         ),
       ),
     );
@@ -702,8 +817,8 @@ class Footer extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        shape: const Border(top: BorderSide(color: C.line)),
+        color: C.card,
+        shape: Border(top: BorderSide(color: C.line)),
         child: SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 12), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: children))),
       );
 }

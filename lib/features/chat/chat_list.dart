@@ -74,9 +74,9 @@ class _ChatsScreenState extends State<ChatsScreen> {
                         Column(crossAxisAlignment: CrossAxisAlignment.end, spacing: 5, children: [
                           Muted(c.last == null ? '' : ago(c.last!.at, short: true), size: 13),
                           if (c.unread > 0)
-                            Container(constraints: const BoxConstraints(minWidth: 20), height: 20, padding: const EdgeInsets.symmetric(horizontal: 6), alignment: Alignment.center, decoration: BoxDecoration(color: c.muted ? C.muted : C.blue, borderRadius: BorderRadius.circular(10)), child: Text(num_(c.unread), textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1, fontWeight: FontWeight.w700)))
+                            Container(constraints: const BoxConstraints(minWidth: 20), height: 20, padding: const EdgeInsets.symmetric(horizontal: 6), alignment: Alignment.center, decoration: BoxDecoration(color: c.muted ? C.mutedFill : C.blueFill, borderRadius: BorderRadius.circular(10)), child: Text(num_(c.unread), textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1, fontWeight: FontWeight.w700)))
                           else
-                            SizedBox(height: 20, child: c.muted ? const Icon(LucideIcons.bellOff, size: 15, color: C.muted) : null),
+                            SizedBox(height: 20, child: c.muted ? Icon(LucideIcons.bellOff, size: 15, color: C.muted) : null),
                         ]),
                       ]),
                     ),

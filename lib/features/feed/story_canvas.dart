@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 
-const storyColors = {'black': Color(0xFF15181C), 'blue': C.navy, 'gold': C.brown, 'teal': C.teal};
+const storyColors = {'black': Color(0xFF15181C), 'blue': C.navy, 'gold': C.brownFill, 'teal': C.tealFill};
 
 /// Where something sits on a story. x and y are its middle, from 0 to 1 of the page, so every phone shows it the same.
 class Place {

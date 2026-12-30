@@ -42,7 +42,7 @@ class Avatar extends StatelessWidget {
     final p = AppImage.provider(user?.avatar);
     final name = user?.name ?? '';
     final initials = name.replaceFirst('Md. ', '').split(' ').where((s) => s.isNotEmpty).take(2).map((s) => s.characters.first).join().toUpperCase();
-    final fill = [C.blue, C.teal, C.brown, C.navy, const Color(0xFF7A3E5E)][(user?.id ?? 0) % 5];
+    final fill = [C.blueFill, C.tealFill, C.brownFill, C.navy, const Color(0xFF7A3E5E)][(user?.id ?? 0) % 5];
     final inner = Container(
       width: size,
       height: size,
@@ -62,7 +62,7 @@ class Avatar extends StatelessWidget {
           ? inner
           : Stack(clipBehavior: Clip.none, children: [
               inner,
-              Positioned(right: 1, bottom: 1, child: Container(width: 14, height: 14, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1E9E63), border: Border.all(color: Colors.white, width: 2.5)))),
+              Positioned(right: 1, bottom: 1, child: Container(width: 14, height: 14, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1E9E63), border: Border.all(color: C.card, width: 2.5)))),
             ]),
     );
   }
@@ -75,10 +75,10 @@ class DuoAvatar extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) {
-    if (people.isEmpty) return Container(width: size, height: size, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.tint), child: Icon(LucideIcons.users, color: C.blue, size: size * .45));
+    if (people.isEmpty) return Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: C.tint), child: Icon(LucideIcons.users, color: C.blue, size: size * .45));
     if (people.length == 1) return Avatar(people.first, size: size);
     final s = size * .68;
-    return SizedBox(width: size, height: size, child: Stack(children: [Positioned(right: 0, top: 0, child: Avatar(people[0], size: s)), Positioned(left: 0, bottom: 0, child: Avatar(people[1], size: s, ring: Colors.white, ringWidth: 2.5))]));
+    return SizedBox(width: size, height: size, child: Stack(children: [Positioned(right: 0, top: 0, child: Avatar(people[0], size: s)), Positioned(left: 0, bottom: 0, child: Avatar(people[1], size: s, ring: C.card, ringWidth: 2.5))]));
   }
 }
 
@@ -87,5 +87,5 @@ class SutroMark extends StatelessWidget {
   final double size;
   final bool dark;
   @override
-  Widget build(BuildContext context) => Image.asset(dark ? 'assets/brand/mark_dark_orbit.png' : 'assets/brand/mark_light.png', width: size, height: size, semanticLabel: 'Sutro logo'.tr, filterQuality: FilterQuality.medium);
+  Widget build(BuildContext context) => Image.asset(dark || C.isDark ? 'assets/brand/mark_dark_orbit.png' : 'assets/brand/mark_light.png', width: size, height: size, semanticLabel: 'Sutro logo'.tr, filterQuality: FilterQuality.medium);
 }

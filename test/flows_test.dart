@@ -2,9 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sutro/app.dart' show SutroApp;
+import 'package:sutro/core/theme.dart' show themeMode;
 import 'package:sutro/data/models.dart' show Role;
 import 'package:sutro/features/feed/story_canvas.dart';
-import 'package:sutro/widgets/common.dart' show Ctx, SButton, Section;
+import 'package:sutro/widgets/common.dart' show Ctx, SButton, Section, firstLink;
 import 'support.dart';
 
 void main() {
@@ -137,6 +138,97 @@ void main() {
     await t.drag(find.byType(CustomScrollView).last, const Offset(0, 600));
     await settle(t);
     expect(shade, findsNothing);
+    await closeApp(t);
+  });
+
+  testWidgets('dark, light and system theme change every page and keep what is being written', (t) async {
+    final app = await openApp(t, user: 1, at: '/create');
+    Color page() => Theme.of(t.element(find.byType(Scaffold).last)).scaffoldBackgroundColor;
+    final light = page();
+    await t.enterText(find.byType(EditableText).first, 'Half written');
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await settle(t);
+    expect(page().computeLuminance(), lessThan(.05));
+    expect(find.text('Half written'), findsOneWidget);
+    await app.session.setTheme('light');
+    await settle(t);
+    expect(page(), light);
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await app.session.setTheme('dark');
+    await settle(t);
+    expect(page().computeLuminance(), lessThan(.05));
+    expect(t.widget<Text>(find.text('Create post')).style?.color?.computeLuminance() ?? 1, greaterThan(.5));
+    await app.session.boot();
+    expect(themeMode.value, 'dark');
+    await app.session.setTheme('system');
+    await closeApp(t);
+  });
+
+  testWidgets('editing my post shows the new words and an edited mark', (t) async {
+    final app = await openApp(t, user: 1, at: '/home');
+    final p = await app.session.repos.posts.create({'text': 'Helo campus'});
+    GoRouter.of(t.element(find.byType(Scaffold).first)).push('/post/${p.id}');
+    await settle(t);
+    await t.tap(find.byTooltip('More options').first);
+    await settle(t);
+    await tap(t, find.text('Edit post'));
+    await t.enterText(find.byType(EditableText).last, 'Hello campus');
+    await tap(t, find.text('Save'));
+    expect(find.text('Hello campus'), findsWidgets);
+    expect(find.textContaining('Edited'), findsWidgets);
+    expect(app.backend.posts.last['text'], 'Hello campus');
+    await closeApp(t);
+  });
+
+  testWidgets('I can remove my own comment, and see who reacted', (t) async {
+    final app = await openApp(t, user: 1, at: '/home');
+    final r = app.session.repos.posts, p = await r.create({'text': 'Fresh post'});
+    await r.comment(p.id, 'Wrong place');
+    await r.react(p.id, 'love');
+    GoRouter.of(t.element(find.byType(Scaffold).first)).push('/post/${p.id}');
+    await settle(t);
+    await tap(t, find.text('1 reaction'));
+    expect(find.text('Reactions (1)'), findsOneWidget);
+    Navigator.of(t.element(find.text('Reactions (1)'))).pop();
+    await settle(t);
+    await t.longPress(find.text('Wrong place'));
+    await settle(t);
+    await tap(t, find.text('Delete comment'));
+    await tap(t, find.text('Delete comment'));
+    expect(find.text('Wrong place'), findsNothing);
+    expect(find.text('0 comments'), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('a draft comes back the next time', (t) async {
+    await openApp(t, user: 1, at: '/home');
+    await tap(t, find.text('Write something for your campus'));
+    await t.enterText(find.byType(EditableText).first, 'Not finished');
+    await t.tap(find.byTooltip('Back'));
+    await settle(t);
+    await tap(t, find.text('Save draft'));
+    await tap(t, find.text('Write something for your campus'));
+    expect(find.text('Not finished'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await closeApp(t);
+  });
+
+  test('web addresses in a text are found without the mark behind them', () {
+    expect(firstLink('See https://example.com/a?b=1, ok'), 'https://example.com/a?b=1');
+    expect(firstLink('এখানে https://example.com/form।'), 'https://example.com/form');
+    expect(firstLink('javascript:alert(1)'), isNull);
+  });
+
+  testWidgets('the maker sees who saw the story', (t) async {
+    final app = await openApp(t, user: 1, at: '/home');
+    final s = app.session.repos.stories;
+    await s.create(layout: {'media': null, 'texts': [{'text': 'Lab', 'color': '#FFFFFF', 'box': false, 'x': .5, 'y': .5, 'scale': 1, 'angle': 0}]}, background: 'blue');
+    app.backend.stories.last['seen'] = <int>{1, 4};
+    GoRouter.of(t.element(find.byType(Scaffold).first)).push('/story/1');
+    await settle(t);
+    await t.tap(find.text('Seen by 1 person'));
+    await settle(t);
+    expect(find.text('Seen by (1)'), findsOneWidget);
     await closeApp(t);
   });
 

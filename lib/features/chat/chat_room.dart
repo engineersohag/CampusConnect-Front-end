@@ -8,7 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/config.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
@@ -258,19 +257,15 @@ class _TextBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     const r = Radius.circular(18), s = Radius.circular(4);
     final style = TextStyle(color: mine ? Colors.white : C.ink, height: 1.4);
-    final link = RegExp(r'https?://\S+').firstMatch(text);
+    final link = firstLink(text);
     return Container(
       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .74),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: BoxDecoration(color: mine ? C.blue : Colors.white, borderRadius: BorderRadius.only(topLeft: r, topRight: r, bottomLeft: mine ? r : s, bottomRight: mine ? s : r)),
+      decoration: BoxDecoration(color: mine ? C.blueFill : C.card, borderRadius: BorderRadius.only(topLeft: r, topRight: r, bottomLeft: mine ? r : s, bottomRight: mine ? s : r)),
       child: link == null
           ? Text(text, style: style)
           : InkWell(
-              onTap: () {
-                final u = Uri.parse(link[0]!);
-                // Links to Sutro itself open inside the app.
-                u.host == Uri.parse(AppConfig.shareBaseUrl).host ? context.push(u.path) : launchUrl(u, mode: LaunchMode.externalApplication);
-              },
+              onTap: () => openLink(context, link),
               child: Text(text, style: style.copyWith(decoration: TextDecoration.underline, decorationColor: style.color)),
             ),
     );
@@ -307,7 +302,7 @@ class _Bubble extends StatelessWidget {
                 if (group) Padding(padding: const EdgeInsets.only(right: 8), child: InkWell(onTap: () => openProfile(context, m.sender.id), child: Avatar(m.sender, size: 34))),
                 Flexible(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
-                    if (showName) Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: Text(m.sender.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.muted, fontWeight: FontWeight.w600))), const SizedBox(width: 6), RoleTag(m.sender)]),
+                    if (showName) Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: Text(m.sender.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: C.muted, fontWeight: FontWeight.w600))), const SizedBox(width: 6), RoleTag(m.sender)]),
                     _content(context),
                   ]),
                 ),
@@ -366,9 +361,9 @@ class _VoiceBubbleState extends State<VoiceBubble> {
     const bars = [8.0, 16, 24, 12, 28, 18, 10, 22, 14, 26, 12, 8];
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 16, 8),
-      decoration: BoxDecoration(color: widget.mine ? C.blue : Colors.white, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: widget.mine ? C.blueFill : C.card, borderRadius: BorderRadius.circular(18)),
       child: Row(mainAxisSize: MainAxisSize.min, spacing: 10, children: [
-        IconBtn(_on ? Icons.pause_rounded : Icons.play_arrow_rounded, 'Play voice message', _toggle, color: widget.mine ? C.blue : Colors.white, bg: fg),
+        IconBtn(_on ? Icons.pause_rounded : Icons.play_arrow_rounded, 'Play voice message', _toggle, color: widget.mine ? C.blueFill : C.card, bg: fg),
         Row(spacing: 3, children: [for (final (i, h) in bars.indexed) Container(width: 3, height: h.toDouble(), decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), color: _at > 0 && i / bars.length > done ? fg.withValues(alpha: .4) : fg))]),
         Text(duration(_at > 0 ? _at.floor() : total), style: TextStyle(fontSize: 14, color: widget.mine ? Colors.white : C.ink)),
       ]),
@@ -424,8 +419,8 @@ class _BarState extends State<_Bar> {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        shape: const Border(top: BorderSide(color: C.line)),
+        color: C.card,
+        shape: Border(top: BorderSide(color: C.line)),
         child: SafeArea(
           top: false,
           child: Padding(
@@ -434,7 +429,7 @@ class _BarState extends State<_Bar> {
                 ? Row(children: [
                     IconBtn(LucideIcons.trash2, 'Delete recording', () => _stop(false), color: C.red),
                     const SizedBox(width: 8),
-                    const Icon(Icons.fiber_manual_record, size: 16, color: C.red),
+                    Icon(Icons.fiber_manual_record, size: 16, color: C.red),
                     const SizedBox(width: 8),
                     Expanded(child: Text('${'Recording'.tr} ${duration(_seconds!)}', style: const TextStyle(fontWeight: FontWeight.w600))),
                     IconBtn(LucideIcons.sendHorizontal, 'Send', () => _stop(true), color: C.blue),

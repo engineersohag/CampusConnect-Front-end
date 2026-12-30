@@ -24,10 +24,10 @@ class MenuScreen extends StatelessWidget {
       bottomNavigationBar: const SutroNav(null),
       body: ListView(children: [
         Material(
-          color: Colors.white,
+          color: C.card,
           child: InkWell(
             onTap: () => context.push('/me'),
-            child: Padding(padding: const EdgeInsets.all(16), child: Row(spacing: 14, children: [Avatar(me, size: 64), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(me.name, size: 19), Muted('See your profile'.tr, size: 15)])), const Icon(LucideIcons.chevronRight, size: 20, color: C.muted)])),
+            child: Padding(padding: const EdgeInsets.all(16), child: Row(spacing: 14, children: [Avatar(me, size: 64), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(me.name, size: 19), Muted('See your profile'.tr, size: 15)])), Icon(LucideIcons.chevronRight, size: 20, color: C.muted)])),
           ),
         ),
         gap8,
@@ -42,6 +42,14 @@ class MenuScreen extends StatelessWidget {
         gap8,
         Section(children: [
           MenuLine(LucideIcons.settings, 'Settings and privacy'.tr, () => context.push('/settings')),
+          MenuLine(LucideIcons.moon, 'Theme'.tr, () => showSheet<void>(context, (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+                H1('Theme'.tr, size: 20),
+                for (final e in themeModes.entries)
+                  ChoiceTile(switch (e.key) { 'light' => LucideIcons.sun, 'dark' => LucideIcons.moon, _ => LucideIcons.smartphone }, e.value.tr, '', themeMode.value == e.key, () {
+                    Navigator.pop(c);
+                    context.session.setTheme(e.key);
+                  }),
+              ])), sub: themeModes[themeMode.value]!.tr),
           MenuLine(LucideIcons.circleQuestionMark, 'Help and community rules'.tr, () => context.push('/help')),
           MenuLine(LucideIcons.logOut, 'Log out'.tr, () async {
             if (await confirm(context, title: 'Log out of Sutro?'.tr, body: 'You need your password to come back.'.tr, yes: 'Log out'.tr) && context.mounted) await context.session.logout();
@@ -66,7 +74,7 @@ class _SavedScreenState extends State<SavedScreen> {
         backgroundColor: C.grey,
         appBar: TopBar('Saved posts'.tr),
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Material(color: Colors.white, shape: const Border(bottom: BorderSide(color: C.line)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: ChipsRow(const {'all': 'All', 'video': 'Videos', 'post': 'Posts'}, _type, (v) => setState(() => _type = v), pad: 16))),
+          Material(color: C.card, shape: Border(bottom: BorderSide(color: C.line)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: ChipsRow(const {'all': 'All', 'video': 'Videos', 'post': 'Posts'}, _type, (v) => setState(() => _type = v), pad: 16))),
           Expanded(
             child: Loader<Page<Post>>(
               key: ValueKey(_type),
@@ -114,6 +122,8 @@ class SettingsScreen extends StatelessWidget {
           if (me.roll.isNotEmpty) detail(LucideIcons.hash, 'Roll number', digits(me.roll), me.rollVerified),
           MenuLine(LucideIcons.keyRound, 'Change password'.tr, () => showPasswordSheet(context, me.email)),
         ]),
+        gap8,
+        Section(title: 'Theme'.tr, children: [const SizedBox(height: 10), ValueListenableBuilder(valueListenable: themeMode, builder: (_, mode, _) => ChipsRow(themeModes, mode, s.setTheme, pad: 0))]),
         gap8,
         Section(title: 'Notifications'.tr, children: [set('notify_messages', 'Messages'), set('notify_comments', 'Comments and mentions'), set('notify_groups', 'Every group post')]),
         gap8,
@@ -197,7 +207,7 @@ class HelpScreen extends StatelessWidget {
               'Post only photos and videos you may share.',
               'Report anything that looks wrong. An admin checks every report.',
             ].indexed)
-              Padding(padding: const EdgeInsets.only(top: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.tint), child: Text(num_(i + 1), style: const TextStyle(height: 1, fontWeight: FontWeight.w700, color: C.blue))), Expanded(child: Text(t.tr))])),
+              Padding(padding: const EdgeInsets.only(top: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: C.tint), child: Text(num_(i + 1), style: TextStyle(height: 1, fontWeight: FontWeight.w700, color: C.blue))), Expanded(child: Text(t.tr))])),
           ]),
           gap8,
           Section(title: 'Common questions'.tr, children: [
@@ -207,7 +217,7 @@ class HelpScreen extends StatelessWidget {
               ('How do alumni get the verified badge?', 'Open your profile, tap Verify, and send your roll number and one card photo.'),
               ('How big can a video be?', 'You see the limit where you choose the video. MP4 and MOV work. If your internet drops, the upload continues later.'),
             ])
-              Padding(padding: const EdgeInsets.only(top: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(q.tr), Text(a.tr, style: const TextStyle(fontSize: 15, color: C.muted))])),
+              Padding(padding: const EdgeInsets.only(top: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(q.tr), Text(a.tr, style: TextStyle(fontSize: 15, color: C.muted))])),
           ]),
           const SizedBox(height: 24),
         ]),

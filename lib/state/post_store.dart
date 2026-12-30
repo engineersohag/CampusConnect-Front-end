@@ -66,6 +66,17 @@ class PostStore extends ChangeNotifier {
 
   Future<void> vote(int id, int option) async => put([await _repo.vote(id, option)]);
 
+  Future<Post> edit(int id, String text, {String? title}) async {
+    final p = await _repo.edit(id, text, title: title);
+    put([p]);
+    return p;
+  }
+
+  void uncommented(int id, int n) {
+    final p = _posts[id];
+    if (p != null) put([p.copy({'comments_count': p.comments - n < 0 ? 0 : p.comments - n})]);
+  }
+
   void commented(int id) {
     final p = _posts[id];
     if (p != null) put([p.copy({'comments_count': p.comments + 1})]);

@@ -111,7 +111,7 @@ class _PostFeedState extends State<PostFeed> {
                 if (widget.ads && (i + 1 == after || (i + 1 > after && (i + 1 - after) % every == 0))) AdBox(AdPlace.feed, key: ValueKey('ad$i')),
               ]),
             ),
-            SliverToBoxAdapter(child: _error != null ? ErrorRetry(_error!, () => _load(fresh: _ids.isEmpty)) : _first || _next != null ? const Busy() : const SizedBox(height: 16)),
+            SliverToBoxAdapter(child: _error != null ? ErrorRetry(_error!, () => _load(fresh: _ids.isEmpty)) : _first ? const PostsLoading() : _next != null ? const Busy() : const SizedBox(height: 16)),
           ],
         ),
       ),
