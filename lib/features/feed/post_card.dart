@@ -11,13 +11,15 @@ import '../../state/post_store.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/common.dart';
 import 'create_post.dart';
+import 'edit_post.dart';
+import 'people_sheet.dart';
 
 typedef Reaction = ({String key, IconData icon, Color color, String label});
 const reactions = <Reaction>[
-  (key: 'like', icon: LucideIcons.thumbsUp, color: C.blue, label: 'Like'),
-  (key: 'love', icon: LucideIcons.heart, color: C.red, label: 'Love'),
-  (key: 'helpful', icon: LucideIcons.lightbulb, color: C.brown, label: 'Helpful'),
-  (key: 'congrats', icon: LucideIcons.partyPopper, color: C.teal, label: 'Congrats'),
+  (key: 'like', icon: LucideIcons.thumbsUp, color: C.blueFill, label: 'Like'),
+  (key: 'love', icon: LucideIcons.heart, color: C.redFill, label: 'Love'),
+  (key: 'helpful', icon: LucideIcons.lightbulb, color: C.brownFill, label: 'Helpful'),
+  (key: 'congrats', icon: LucideIcons.partyPopper, color: C.tealFill, label: 'Congrats'),
 ];
 Reaction? reactionOf(String? k) => reactions.where((r) => r.key == k).firstOrNull;
 
@@ -41,12 +43,12 @@ class PostCard extends StatelessWidget {
     if (post.kind == 'notice') return _Notice(post, inPlace);
     if (post.kind == 'event') return _Event(post, inPlace);
     return Material(
-      color: Colors.white,
+      color: C.card,
       child: InkWell(
         onTap: full ? null : () => context.push('/post/$id'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PostHead(post, menu: !full, inPlace: inPlace),
-          if (post.poll == null && post.text.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 10), child: full ? SelectableText(post.text, style: const TextStyle(height: 1.5)) : _Text(post.text)),
+          if (post.poll == null && post.text.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 10), child: full ? LinkedText(post.text, style: const TextStyle(height: 1.5), select: true) : _Text(post.text)),
           if (post.poll != null) PollView(post),
           if (post.shared != null) SharedPost(post.shared!),
           if (post.media.isNotEmpty && post.poll == null && post.text.isEmpty) const SizedBox(height: 10),
@@ -69,7 +71,7 @@ class PostHead extends StatelessWidget {
     final place = !inPlace && post.placeId != null && post.placeName != null, community = post.placeType == 'community';
     void author() => openProfile(context, post.author.id);
     void open() => context.push('/${post.placeType}/${post.placeId}');
-    final when = [if (post.waiting) 'Waiting for a group admin'.tr, if (post.pinned) 'Pinned post'.tr, ago(post.at), if (place) (community ? 'Community post' : 'Group post').tr].join(', ');
+    final when = [if (post.waiting) 'Waiting for a group admin'.tr, if (post.pinned) 'Pinned post'.tr, ago(post.at), if (post.edited) 'Edited'.tr, if (place) (community ? 'Community post' : 'Group post').tr].join(', ');
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 14, menu ? 8 : 16, 0),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -78,7 +80,7 @@ class PostHead extends StatelessWidget {
             dimension: 54,
             child: Stack(children: [
               InkWell(onTap: open, child: Container(width: 46, height: 46, decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(10)), child: Icon(community ? LucideIcons.school : LucideIcons.users, size: 24, color: C.blue))),
-              Positioned(right: 0, bottom: 0, child: InkWell(customBorder: const CircleBorder(), onTap: author, child: Avatar(post.author, size: 30, ring: Colors.white, ringWidth: 2))),
+              Positioned(right: 0, bottom: 0, child: InkWell(customBorder: const CircleBorder(), onTap: author, child: Avatar(post.author, size: 30, ring: C.card, ringWidth: 2))),
             ]),
           )
         else
@@ -112,7 +114,7 @@ class _TextState extends State<_Text> {
   Widget build(BuildContext context) {
     final long = widget.text.length > 320 || '\n'.allMatches(widget.text).length > 6;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(widget.text, maxLines: long && !_open ? 6 : null, overflow: long && !_open ? TextOverflow.ellipsis : null, style: const TextStyle(height: 1.5)),
+      LinkedText(widget.text, maxLines: long && !_open ? 6 : null, style: const TextStyle(height: 1.5)),
       if (long && !_open) LinkText('See more'.tr, () => setState(() => _open = true)),
     ]);
   }
@@ -210,13 +212,13 @@ class PollView extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Stack(children: [
-                    Positioned.fill(child: Container(color: C.grey, alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: p.total == 0 ? 0 : o.votes / p.total, child: Container(color: const Color(0xFFC5DCF3))))),
+                    Positioned.fill(child: Container(color: C.grey, alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: p.total == 0 ? 0 : o.votes / p.total, child: Container(color: C.pick(0xFFC5DCF3, 0xFF24507E))))),
                     Container(
                       constraints: const BoxConstraints(minHeight: 46),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       child: Row(spacing: 8, children: [
                         Expanded(child: Text(o.text, style: const TextStyle(fontWeight: FontWeight.w600))),
-                        if (o.id == p.myVote) const Icon(LucideIcons.circleCheck, size: 20, color: C.blue),
+                        if (o.id == p.myVote) Icon(LucideIcons.circleCheck, size: 20, color: C.blue),
                         Text('${num_(p.total == 0 ? 0 : o.votes * 100 / p.total)}%', style: const TextStyle(fontWeight: FontWeight.w600)),
                       ]),
                     ),
@@ -226,10 +228,10 @@ class PollView extends StatelessWidget {
             )
           else
             Material(
-              color: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: C.blue, width: 1.5)),
+              color: C.card,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: C.blue, width: 1.5)),
               clipBehavior: Clip.antiAlias,
-              child: InkWell(onTap: () => context.attempt(() => context.posts.vote(post.id, o.id)), child: Container(constraints: const BoxConstraints(minHeight: 46), alignment: Alignment.center, padding: const EdgeInsets.all(8), child: Text(o.text, style: const TextStyle(color: C.blue, fontWeight: FontWeight.w600)))),
+              child: InkWell(onTap: () => context.attempt(() => context.posts.vote(post.id, o.id)), child: Container(constraints: const BoxConstraints(minHeight: 46), alignment: Alignment.center, padding: const EdgeInsets.all(8), child: Text(o.text, style: TextStyle(color: C.blue, fontWeight: FontWeight.w600)))),
             ),
         Muted('${'{0} votes'.trf([p.total])}, ${ended ? 'ended'.tr : left == null ? '' : left.inHours < 24 ? 'ends today'.tr : left.inDays == 1 ? 'ends tomorrow'.tr : 'ends in {0} days'.trf([left.inDays])}'),
       ]),
@@ -265,10 +267,10 @@ class ActionRow extends StatelessWidget {
     final mine = reactionOf(post.myReaction), others = post.reactions - (mine == null ? 0 : 1);
     // The list does not say which kinds others used, so theirs show as a like.
     final faces = {?mine, if (others > 0) reactions.first};
-    Widget btn(IconData i, String l, VoidCallback tap, {Color c = C.muted, VoidCallback? hold}) => Expanded(
+    Widget btn(IconData i, String l, VoidCallback tap, {Color? c, VoidCallback? hold}) => Expanded(
           child: Semantics(
             button: true,
-            child: InkWell(onTap: tap, onLongPress: hold, child: Container(constraints: const BoxConstraints(minHeight: 46), child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 7, children: [Icon(i, size: 20, color: c), Flexible(child: Text(l.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c)))]))),
+            child: InkWell(onTap: tap, onLongPress: hold, child: Container(constraints: const BoxConstraints(minHeight: 46), child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 7, children: [Icon(i, size: 20, color: c ?? C.muted), Flexible(child: Text(l.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c ?? C.muted)))]))),
           ),
         );
     return Column(children: [
@@ -277,9 +279,9 @@ class ActionRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Row(children: [
             if (post.reactions > 0) ...[
-              SizedBox(width: faces.length * 14 + 6, height: 20, child: Stack(children: [for (final (i, r) in faces.indexed) Positioned(left: i * 14, child: Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, color: r.color, border: Border.all(color: Colors.white, width: 1.5)), child: Icon(r.icon, size: 11, color: Colors.white)))])),
+              SizedBox(width: faces.length * 14 + 6, height: 20, child: Stack(children: [for (final (i, r) in faces.indexed) Positioned(left: i * 14, child: Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, color: r.color, border: Border.all(color: C.card, width: 1.5)), child: Icon(r.icon, size: 11, color: Colors.white)))])),
               const SizedBox(width: 6),
-              Expanded(child: Muted(mine == null ? num_(others) : others == 0 ? 'You'.tr : others == 1 ? 'You and 1 other'.tr : 'You and {0} others'.trf([others]), lines: 1)),
+              Expanded(child: Semantics(button: true, child: InkWell(onTap: () => showReactions(context, post.id), child: Muted(mine == null ? num_(others) : others == 0 ? 'You'.tr : others == 1 ? 'You and 1 other'.tr : 'You and {0} others'.trf([others]), lines: 1)))),
             ] else
               const Spacer(),
             if (post.comments > 0) Muted(post.comments == 1 ? '1 comment'.tr : '{0} comments'.trf([post.comments])),
@@ -287,9 +289,9 @@ class ActionRow extends StatelessWidget {
         ),
       Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: C.line))),
         child: Row(children: [
-          btn(mine?.icon ?? LucideIcons.thumbsUp, mine == null ? 'Like' : mine.key == 'like' ? 'Liked' : mine.label, () => reactTo(context, post, mine == null ? 'like' : null), c: mine?.color ?? C.muted, hold: () => _choose(context)),
+          btn(mine?.icon ?? LucideIcons.thumbsUp, mine == null ? 'Like' : mine.key == 'like' ? 'Liked' : mine.label, () => reactTo(context, post, mine == null ? 'like' : null), c: mine == null ? C.muted : C.text(mine.color), hold: () => _choose(context)),
           btn(LucideIcons.messageCircle, 'Comment', () => context.push('/post/${post.id}')),
           btn(LucideIcons.share2, 'Share', () => showShareSheet(context, post)),
         ]),
@@ -316,12 +318,12 @@ class ReactionPicker extends StatelessWidget {
               button: true,
               selected: r.key == selected,
               child: Material(
-                color: r.key == selected ? C.tint : Colors.white,
+                color: r.key == selected ? C.tint : C.card,
                 borderRadius: BorderRadius.circular(10),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => onPick(r.key == selected ? null : r.key),
-                  child: Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Column(spacing: 6, children: [Container(width: 32, height: 32, decoration: BoxDecoration(shape: BoxShape.circle, color: r.color), child: Icon(r.icon, size: 18, color: Colors.white)), Text(r.label.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.1, fontWeight: FontWeight.w600, color: r.key == selected ? C.navy : C.muted))])),
+                  child: Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Column(spacing: 6, children: [Container(width: 32, height: 32, decoration: BoxDecoration(shape: BoxShape.circle, color: r.color), child: Icon(r.icon, size: 18, color: Colors.white)), Text(r.label.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.1, fontWeight: FontWeight.w600, color: r.key == selected ? C.navyInk : C.muted))])),
                 ),
               ),
             ),
@@ -336,10 +338,10 @@ class _Notice extends StatelessWidget {
   final bool inPlace;
   @override
   Widget build(BuildContext context) => Material(
-        color: const Color(0xFFFFF6E3),
+        color: C.pick(0xFFFFF6E3, 0xFF2A2212),
         child: InkWell(
           onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.megaphone, size: 25, color: C.brown), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted('${post.author.name}, ${ago(post.at)}'), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [Icon(LucideIcons.megaphone, size: 25, color: C.brown), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted('${post.author.name}, ${ago(post.at)}'), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
         ),
       );
 }
@@ -350,10 +352,10 @@ class _Event extends StatelessWidget {
   final bool inPlace;
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
+        color: C.card,
         child: InkWell(
           onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [const Icon(LucideIcons.calendar, size: 25, color: C.red), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 18), Muted(post.text, size: 15), Muted(post.author.name), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [Icon(LucideIcons.calendar, size: 25, color: C.red), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 18), Muted(post.text, size: 15), Muted(post.author.name), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
         ),
       );
 }
@@ -451,6 +453,17 @@ void showPostOptions(BuildContext context, Post post, {VoidCallback? onGone}) {
         });
       }, sub: post.saved ? null : 'Find it later in your menu'.tr, arrow: false),
       if (mine)
+        MenuLine(LucideIcons.pencil, 'Edit post'.tr, () {
+          Navigator.pop(c);
+          openEditPost(context, post);
+        }, sub: 'Change the words'.tr, arrow: false),
+      if (post.text.isNotEmpty)
+        MenuLine(LucideIcons.copy, 'Copy text'.tr, () {
+          Navigator.pop(c);
+          Clipboard.setData(ClipboardData(text: post.text));
+          context.toast('Text copied'.tr);
+        }, arrow: false),
+      if (mine)
         MenuLine(LucideIcons.trash2, 'Delete post'.tr, () async {
           Navigator.pop(c);
           if (!await confirm(context, title: 'Delete this post?'.tr, body: 'It also removes the comments. You cannot undo this.'.tr, yes: 'Delete post'.tr) || !context.mounted) return;
@@ -496,7 +509,7 @@ class _ReportState extends State<_Report> {
   @override
   Widget build(BuildContext context) => _done
       ? Column(spacing: 12, children: [
-          const Icon(LucideIcons.circleCheck, size: 56, color: C.teal),
+          Icon(LucideIcons.circleCheck, size: 56, color: C.teal),
           Bold('Report sent'.tr, size: 20),
           Muted('An admin will review it. We tell you what was decided.'.tr, size: 16, align: TextAlign.center),
           SButton('Done'.tr, () => Navigator.pop(context), wide: true),

@@ -65,6 +65,8 @@ class PostRepo {
   Future<Page<Post>> list(String source, {String? cursor, Json? query}) async => _page(await _a.get(source, {...?query, 'cursor': cursor}), Post.fromJson);
   Future<Post> one(int id) async => Post.fromJson(_d(await _a.get('/posts/$id')));
   Future<Post> create(Json body) async => Post.fromJson(_d(await _a.post('/posts', body)));
+  Future<Post> edit(int id, String text, {String? title}) async => Post.fromJson(_d(await _a.patch('/posts/$id', {'text': text, 'title': ?title})));
+  Future<Page<(User, String)>> reactions(int id, {String? cursor}) async => _page(await _a.get('/posts/$id/reactions', {'cursor': cursor}), (j) => (User.fromJson(_d({'data': j['user']})), j['type'] as String));
   Future<void> delete(int id) => _a.delete('/posts/$id');
   Future<void> react(int id, String? type) => _a.put('/posts/$id/reaction', {'type': type});
   Future<void> save(int id, bool on) => _a.put('/posts/$id/save', {'saved': on});
@@ -75,6 +77,7 @@ class PostRepo {
   Future<Page<Comment>> comments(int id, {String? cursor}) async => _page(await _a.get('/posts/$id/comments', {'cursor': cursor}), Comment.fromJson);
   Future<Comment> comment(int id, String text, {int? parentId}) async => Comment.fromJson(_d(await _a.post('/posts/$id/comments', {'text': text, 'parent_id': parentId})));
   Future<void> likeComment(int id, bool on) => _a.put('/comments/$id/like', {'liked': on});
+  Future<void> deleteComment(int id) => _a.delete('/comments/$id');
   Future<VideoItem> video(int id) async => VideoItem.fromJson(_d(await _a.get('/videos/$id')));
 }
 
@@ -84,6 +87,7 @@ class StoryRepo {
   Future<List<StoryGroup>> list() async => listOf((await _a.get('/stories'))['data'], StoryGroup.fromJson);
   Future<void> create({required Json layout, String? background, int? mediaId}) => _a.post('/stories', {'layout': layout, 'background': background, 'media_id': mediaId});
   Future<void> seen(int id) => _a.post('/stories/$id/seen');
+  Future<Page<(User, bool)>> viewers(int id, {String? cursor}) async => _page(await _a.get('/stories/$id/viewers', {'cursor': cursor}), (j) => (User.fromJson(_d({'data': j['user']})), j['liked'] == true));
   Future<void> like(int id, bool on) => _a.put('/stories/$id/like', {'liked': on});
   Future<void> reply(int id, String text) => _a.post('/stories/$id/reply', {'text': text});
   Future<void> delete(int id) => _a.delete('/stories/$id');

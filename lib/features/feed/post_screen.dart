@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../../state/session.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/badges.dart';
 import '../../widgets/common.dart';
+import 'people_sheet.dart';
 import 'post_card.dart';
 
 class PostScreen extends StatefulWidget {
@@ -87,6 +89,32 @@ class _PostScreenState extends State<PostScreen> {
     });
   }
 
+  void _options(Comment c) {
+    final me = context.session.me?.id, mine = c.author.id == me || context.posts[widget.id]?.author.id == me;
+    showSheet<void>(
+      context,
+      (s) => Column(children: [
+        MenuLine(LucideIcons.copy, 'Copy text'.tr, () {
+          Navigator.pop(s);
+          Clipboard.setData(ClipboardData(text: c.text));
+          context.toast('Text copied'.tr);
+        }, arrow: false),
+        if (mine)
+          MenuLine(LucideIcons.trash2, 'Delete comment'.tr, () async {
+            Navigator.pop(s);
+            if (!await confirm(context, title: 'Delete this comment?'.tr, body: 'Its replies are removed too. You cannot undo this.'.tr, yes: 'Delete comment'.tr) || !mounted) return;
+            if (!await context.attempt(() => context.repos.posts.deleteComment(c.id)) || !mounted) return;
+            final before = _comments!.length;
+            setState(() {
+              _comments!.removeWhere((x) => x.id == c.id || x.parentId == c.id);
+              if (_replyTo?.id == c.id || _replyTo?.parentId == c.id) _replyTo = null;
+            });
+            context.posts.uncommented(widget.id, before - _comments!.length);
+          }, color: C.red, arrow: false),
+      ]),
+    );
+  }
+
   Widget _comment(int i) {
     final c = _comments![i], reply = c.parentId != null;
     Widget b(String t, Color color, VoidCallback go) => InkWell(onTap: go, child: Padding(padding: const EdgeInsets.all(10), child: Text(t, style: TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: color))));
@@ -97,20 +125,24 @@ class _PostScreenState extends State<PostScreen> {
         InkWell(onTap: () => openProfile(context, c.author.id), child: Avatar(c.author, size: reply ? 34 : 40)),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
+            GestureDetector(
+              onLongPress: () => _options(c),
+              child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(color: c.author.id == context.session.me?.id ? C.tint : C.grey, borderRadius: const BorderRadius.only(topLeft: Radius.circular(4), topRight: Radius.circular(12), bottomLeft: Radius.circular(12), bottomRight: Radius.circular(12))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Flexible(child: Bold(c.author.name, size: 15, lines: 1)), const SizedBox(width: 6), RoleTag(c.author)]),
-                Text(c.text, style: const TextStyle(fontSize: 15, height: 1.45)),
+                LinkedText(c.text, style: const TextStyle(fontSize: 15, height: 1.45)),
               ]),
-            ),
+            )),
             Row(children: [
               Padding(padding: const EdgeInsets.only(left: 4), child: Muted(ago(c.at, short: true))),
               b(c.liked ? 'Liked'.tr : 'Like'.tr, c.liked ? C.blue : C.muted, () => _like(i)),
               b('Reply'.tr, C.muted, () { setState(() => _replyTo = c); _focus.requestFocus(); }),
-              if (c.likes > 0) ...[const Icon(LucideIcons.thumbsUp, size: 13, color: C.blue), const SizedBox(width: 4), Muted(num_(c.likes))],
+              if (c.likes > 0) ...[Icon(LucideIcons.thumbsUp, size: 13, color: C.blue), const SizedBox(width: 4), Muted(num_(c.likes))],
+              const Spacer(),
+              Semantics(button: true, label: 'More options'.tr, child: InkWell(customBorder: const CircleBorder(), onTap: () => _options(c), child: Padding(padding: const EdgeInsets.all(9), child: Icon(LucideIcons.ellipsis, size: 18, color: C.muted)))),
             ]),
           ]),
         ),
@@ -122,7 +154,7 @@ class _PostScreenState extends State<PostScreen> {
   Widget build(BuildContext context) {
     final post = context.select<PostStore, Post?>((s) => s[widget.id]);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: C.card,
       appBar: TopBar('Post'.tr, actions: [if (post != null) IconBtn(LucideIcons.ellipsis, 'More options', () => showPostOptions(context, post, onGone: () => context.back()))]),
       body: post == null || _error != null && _comments == null
           ? _error == null ? const Busy() : ErrorRetry(_error!, _load)
@@ -137,10 +169,10 @@ class _PostScreenState extends State<PostScreen> {
                       child: ReactionPicker(
                         selected: post.myReaction,
                         onPick: (k) => reactTo(context, post, k),
-                        trailing: InkWell(onTap: () => showShareSheet(context, post), child: Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Column(spacing: 6, children: [const SizedBox(height: 32, child: Icon(LucideIcons.share2, color: C.muted)), Text('Share'.tr, style: const TextStyle(fontSize: 13, height: 1.1, fontWeight: FontWeight.w600, color: C.muted))]))),
+                        trailing: InkWell(onTap: () => showShareSheet(context, post), child: Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Column(spacing: 6, children: [SizedBox(height: 32, child: Icon(LucideIcons.share2, color: C.muted)), Text('Share'.tr, style: TextStyle(fontSize: 13, height: 1.1, fontWeight: FontWeight.w600, color: C.muted))]))),
                       ),
                     ),
-                    if (post.reactions > 0) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Muted(post.reactions == 1 ? '1 reaction'.tr : '{0} reactions'.trf([post.reactions]))),
+                    if (post.reactions > 0) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: InkWell(onTap: () => showReactions(context, post.id), child: Muted(post.reactions == 1 ? '1 reaction'.tr : '{0} reactions'.trf([post.reactions])))),
                     const Divider(height: 1),
                     Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Bold(post.comments == 1 ? '1 comment'.tr : '{0} comments'.trf([post.comments]))),
                     if (_comments == null) const Busy() else if (_comments!.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Muted(post.comments == 0 ? 'No comments yet. Write the first one.'.tr : 'Older comments are not in the sample version.'.tr, size: 15, align: TextAlign.center)) else for (var i = 0; i < _comments!.length; i++) _comment(i),
@@ -149,8 +181,8 @@ class _PostScreenState extends State<PostScreen> {
                 ),
               ),
               Material(
-                color: Colors.white,
-                shape: const Border(top: BorderSide(color: C.line)),
+                color: C.card,
+                shape: Border(top: BorderSide(color: C.line)),
                 child: SafeArea(
                   top: false,
                   child: Column(children: [

@@ -91,7 +91,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
               SizedBox(
                 height: 220,
                 child: _up.stage == UploadStage.empty
-                    ? Material(color: C.tint, child: InkWell(onTap: _choose, child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 6, children: [const Icon(LucideIcons.video, size: 42, color: C.blue), Text('Choose a video'.tr, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)), Muted('MP4 or MOV, up to {0}'.trf([sizeLimit(context.session.maxVideoMb)]))])))
+                    ? Material(color: C.tint, child: InkWell(onTap: _choose, child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 6, children: [Icon(LucideIcons.video, size: 42, color: C.blue), Text('Choose a video'.tr, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)), Muted('MP4 or MOV, up to {0}'.trf([sizeLimit(context.session.maxVideoMb)]))])))
                     : Container(
                         color: const Color(0xFF0A1420),
                         alignment: Alignment.center,
@@ -110,8 +110,8 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                     UploadStage.empty => const <Widget>[],
                     UploadStage.uploading || UploadStage.paused || UploadStage.failed => [
                         Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
-                          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: Bold((_up.stage == UploadStage.uploading ? 'Uploading' : _up.stage == UploadStage.paused ? 'Paused' : 'Upload stopped').tr, size: 18)), Text('${num_(pct)}%', style: const TextStyle(fontSize: 30, height: 1, fontWeight: FontWeight.w700, color: C.blue))]),
-                          LinearProgressIndicator(value: _up.progress, minHeight: 10, borderRadius: BorderRadius.circular(5), color: C.blue, backgroundColor: const Color(0xFFD9E3EE), semanticsLabel: 'Upload progress'.tr),
+                          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: Bold((_up.stage == UploadStage.uploading ? 'Uploading' : _up.stage == UploadStage.paused ? 'Paused' : 'Upload stopped').tr, size: 18)), Text('${num_(pct)}%', style: TextStyle(fontSize: 30, height: 1, fontWeight: FontWeight.w700, color: C.blue))]),
+                          LinearProgressIndicator(value: _up.progress, minHeight: 10, borderRadius: BorderRadius.circular(5), color: C.blue, backgroundColor: C.pick(0xFFD9E3EE, 0xFF2E3B4A), semanticsLabel: 'Upload progress'.tr),
                           Muted('${file!.name}, ${fileSize(_up.size)}. ${(_up.stage == UploadStage.uploading ? 'If your internet drops, the upload continues from where it stopped.' : _up.stage == UploadStage.paused ? 'Your uploaded part is kept for 24 hours.' : 'Check your internet. Nothing you uploaded is lost.').tr}', size: 15),
                           Row(spacing: 10, children: [_up.stage == UploadStage.uploading ? SButton.small('Pause'.tr, _up.pause, kind: Btn.plain) : SButton.small('Continue upload'.tr, _up.resume, kind: Btn.primary), SButton.small('Change video'.tr, _choose, kind: Btn.quiet)]),
                         ]),
@@ -120,7 +120,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(color: C.redTint, borderRadius: BorderRadius.circular(8)),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [Bold('This video is {0}. The limit is {1}.'.trf([fileSize(_up.size), sizeLimit(context.session.maxVideoMb)]), color: const Color(0xFF7D141B)), Text('Trim it or choose a lower quality file.'.tr, style: const TextStyle(fontSize: 15, color: Color(0xFF7D141B))), SButton.small('Choose another video'.tr, _choose, kind: Btn.danger)]),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [Bold('This video is {0}. The limit is {1}.'.trf([fileSize(_up.size), sizeLimit(context.session.maxVideoMb)]), color: C.pick(0xFF7D141B, 0xFFFFC9CC)), Text('Trim it or choose a lower quality file.'.tr, style: TextStyle(fontSize: 15, color: C.pick(0xFF7D141B, 0xFFFFC9CC))), SButton.small('Choose another video'.tr, _choose, kind: Btn.danger)]),
                         ),
                       ],
                     UploadStage.ready => [Note(LucideIcons.circleCheck, 'Video is ready to post'.tr, bg: C.tealTint, fg: C.tealInk)],
@@ -254,7 +254,7 @@ class _PlayerBoxState extends State<PlayerBox> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: lightBars.copyWith(systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark),
+        value: lightBars.copyWith(systemNavigationBarColor: C.card, systemNavigationBarIconBrightness: Brightness.dark),
         child: Material(
           color: const Color(0xFF0A1420),
           child: SafeArea(
@@ -324,7 +324,7 @@ class VideoScreen extends StatelessWidget {
                     PersonRow(v.author, trailing: v.author.id == context.session.me?.id ? null : FollowButton(v.author)),
                     if (v.description.isNotEmpty) Text(v.description),
                   ]),
-                  if (post != null) Material(color: Colors.white, child: ActionRow(post)),
+                  if (post != null) Material(color: C.card, child: ActionRow(post)),
                   gap8,
                   const AdBox(AdPlace.video),
                   if (v.more.isNotEmpty)

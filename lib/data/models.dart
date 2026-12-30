@@ -144,6 +144,7 @@ class Post {
 
   /// True until a group admin approves the post.
   bool get waiting => j['status'] == 'waiting';
+  bool get edited => j['edited'] == true;
   Post copy(Json change) => Post({...j, ...change});
 }
 
@@ -177,6 +178,9 @@ class Story {
   String get background => j['background'] ?? 'blue';
   late final DateTime at = _date(j['created_at']);
   bool get seen => j['seen'] == true;
+
+  /// Only on my own stories.
+  int get views => j['views_count'] ?? 0;
   bool get liked => j['liked'] == true;
 }
 

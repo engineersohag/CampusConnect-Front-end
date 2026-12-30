@@ -47,7 +47,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         ]),
       );
 
-  Widget _none(IconData i, String t, String s) => Container(color: Colors.white, width: double.infinity, child: EmptyState(i, t.tr, sub: s.tr));
+  Widget _none(IconData i, String t, String s) => Container(color: C.card, width: double.infinity, child: EmptyState(i, t.tr, sub: s.tr));
 
   Widget _requests(Page<User> p) => p.items.isEmpty
       ? _none(LucideIcons.userPlus, 'No new requests', 'Look at suggestions to find people you know.')
@@ -56,7 +56,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
             Container(
               key: ValueKey(u.id),
               padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 PersonRow(u),
                 Padding(
@@ -94,7 +94,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line)),
           child: Column(children: [
-            SizedBox(height: 82, child: Stack(alignment: Alignment.topCenter, children: [Container(height: 44, color: roleTint(u.role)), Positioned(top: 10, child: Avatar(u, size: 72, ring: Colors.white, ringWidth: 3))])),
+            SizedBox(height: 82, child: Stack(alignment: Alignment.topCenter, children: [Container(height: 44, color: roleTint(u.role)), Positioned(top: 10, child: Avatar(u, size: 72, ring: C.card, ringWidth: 3))])),
             Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 5), child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
             RoleTag(u),
             Padding(padding: const EdgeInsets.fromLTRB(8, 5, 8, 0), child: Muted('${u.technology.tr}${u.passingYear == null ? '' : ' ${digits('${u.passingYear}')}'}', lines: 1)),

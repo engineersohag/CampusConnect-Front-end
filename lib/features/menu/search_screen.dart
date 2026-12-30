@@ -58,7 +58,7 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Row(children: [IconBtn(LucideIcons.arrowLeft, 'Back', () => context.back()), Expanded(child: SearchBox('Search people, groups, posts'.tr, (v) => setState(() => _q = v), controller: _text, autofocus: true, onSubmit: (v) => _use(v.trim())))]),
         ),
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Material(color: Colors.white, shape: const Border(bottom: BorderSide(color: C.line)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: ChipsRow(const {'all': 'All', 'ppl': 'People', 'grp': 'Groups', 'vid': 'Videos', 'pst': 'Posts'}, _tab, (v) => setState(() => _tab = v)))),
+          Material(color: C.card, shape: Border(bottom: BorderSide(color: C.line)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: ChipsRow(const {'all': 'All', 'ppl': 'People', 'grp': 'Groups', 'vid': 'Videos', 'pst': 'Posts'}, _tab, (v) => setState(() => _tab = v)))),
           Expanded(child: _q.isEmpty ? _start() : _results()),
         ]),
       );
@@ -67,7 +67,7 @@ class _SearchScreenState extends State<SearchScreen> {
         if (_recent.isEmpty) EmptyState(LucideIcons.search, 'Search for a person, batch or topic'.tr, sub: 'For example: Electrical 2016'.tr),
         if (_recent.isNotEmpty)
           Section(title: 'Recent searches'.tr, trailing: LinkText('Clear'.tr, () => _store([])), children: [
-            for (final r in _recent) InkWell(onTap: () => _use(r), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 46), child: Row(spacing: 12, children: [const Icon(LucideIcons.history, size: 20, color: C.muted), Expanded(child: Text(r))]))),
+            for (final r in _recent) InkWell(onTap: () => _use(r), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 46), child: Row(spacing: 12, children: [Icon(LucideIcons.history, size: 20, color: C.muted), Expanded(child: Text(r))]))),
           ]),
         gap8,
         const AdBox(AdPlace.search),

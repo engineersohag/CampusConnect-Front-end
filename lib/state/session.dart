@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
 import '../core/l10n.dart';
+import '../core/theme.dart';
 import '../data/api_client.dart';
 import '../data/models.dart';
 import '../data/repositories.dart';
@@ -54,6 +55,7 @@ class Session extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     Lang.code.value = prefs.getString('lang') ?? 'en';
+    themeMode.value = prefs.getString('theme') ?? 'system';
     try {
       config = await repos.auth.config();
       lists = await repos.auth.lists();
@@ -180,6 +182,12 @@ class Session extends ChangeNotifier {
     try {
       await setSetting('language', code);
     } catch (_) {}
+  }
+
+  /// Kept on this phone only, because another phone may want another one.
+  Future<void> setTheme(String mode) async {
+    themeMode.value = mode;
+    await (await SharedPreferences.getInstance()).setString('theme', mode);
   }
 
   Future<void> refreshCounts() async {

@@ -34,7 +34,7 @@ class PlaceRow extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(title, lines: 2), Muted(sub)])),
             const SizedBox(width: 8),
-            trailing ?? const Padding(padding: EdgeInsets.all(12), child: Icon(LucideIcons.chevronRight, size: 20, color: C.muted)),
+            trailing ?? Padding(padding: EdgeInsets.all(12), child: Icon(LucideIcons.chevronRight, size: 20, color: C.muted)),
           ]),
         ),
       );
@@ -108,7 +108,7 @@ class _GroupScreenState extends State<GroupScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: darkBars,
+        value: pageBars,
         child: Scaffold(
           backgroundColor: C.grey,
           body: StatusShade(cover: 130, child: Loader<Group>(
@@ -258,7 +258,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               },
               child: _cover != null
                   ? ClipRRect(borderRadius: BorderRadius.circular(8), child: AppImage(localUrl(_cover!), height: 130, width: double.infinity))
-                  : CustomPaint(painter: DashedBorder(), child: SizedBox(height: 96, child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 10, children: [const Icon(LucideIcons.imagePlus, size: 26, color: C.blue), Text('Add cover photo'.tr, style: const TextStyle(fontWeight: FontWeight.w600, color: C.blue))]))),
+                  : CustomPaint(painter: DashedBorder(), child: SizedBox(height: 96, child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 10, children: [Icon(LucideIcons.imagePlus, size: 26, color: C.blue), Text('Add cover photo'.tr, style: TextStyle(fontWeight: FontWeight.w600, color: C.blue))]))),
             ),
             Field('Group name'.tr, _name, hint: 'For example: 5th semester project'.tr, validate: required_, maxLength: 80),
             Field('What is it for?'.tr, _about, hint: 'Class notes, project work, reunion plans'.tr, lines: 2, maxLength: 300),

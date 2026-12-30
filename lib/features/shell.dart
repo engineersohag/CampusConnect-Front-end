@@ -42,7 +42,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(body: widget.shell, bottomNavigationBar: SutroNav(widget.shell.currentIndex, onTab: (i) => widget.shell.goBranch(i, initialLocation: i == widget.shell.currentIndex)));
+  Widget build(BuildContext context) => Scaffold(body: widget.shell, bottomNavigationBar: SutroNav(widget.shell.currentIndex, onTab: (i) {
+        final again = i == widget.shell.currentIndex;
+        widget.shell.goBranch(i, initialLocation: again);
+        if (again && i == 0) context.bus.bump('home top');
+      }));
 }
 
 class SutroNav extends StatelessWidget {
@@ -69,7 +73,7 @@ class SutroNav extends StatelessWidget {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 4, children: [
                 Stack(clipBehavior: Clip.none, children: [
                   Icon(icon, size: 23, color: on ? C.blue : C.muted),
-                  if (i == 3 && unread > 0 && !on) Positioned(right: -4, top: -3, child: Container(width: 11, height: 11, decoration: BoxDecoration(color: C.red, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)))),
+                  if (i == 3 && unread > 0 && !on) Positioned(right: -4, top: -3, child: Container(width: 11, height: 11, decoration: BoxDecoration(color: C.redFill, shape: BoxShape.circle, border: Border.all(color: C.card, width: 2)))),
                 ]),
                 Text(label.tr, maxLines: 1, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: 12, height: 1.1, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? C.blue : C.muted)),
               ]),
@@ -80,8 +84,8 @@ class SutroNav extends StatelessWidget {
     }
 
     return Material(
-      color: Colors.white,
-      shape: const Border(top: BorderSide(color: C.line)),
+      color: C.card,
+      shape: Border(top: BorderSide(color: C.line)),
       child: SafeArea(
         top: false,
         child: Row(children: [
@@ -115,7 +119,7 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
             borderRadius: BorderRadius.circular(6),
             child: InkWell(
               onTap: () => context.push('/search'),
-              child: Container(height: 40, padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [const Icon(LucideIcons.search, size: 19, color: C.muted), const SizedBox(width: 8), Expanded(child: Text('Search Sutro'.tr, maxLines: 1, style: const TextStyle(color: C.muted)))])),
+              child: Container(height: 40, padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [Icon(LucideIcons.search, size: 19, color: C.muted), const SizedBox(width: 8), Expanded(child: Text('Search Sutro'.tr, maxLines: 1, style: TextStyle(color: C.muted)))])),
             ),
           ),
         ),
@@ -126,7 +130,7 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
             Positioned(
               right: 0,
               top: 0,
-              child: IgnorePointer(child: Container(constraints: const BoxConstraints(minWidth: 18), height: 18, padding: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(9)), alignment: Alignment.center, child: Text(num_(s.unreadChats), textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1, fontWeight: FontWeight.w700)))),
+              child: IgnorePointer(child: Container(constraints: const BoxConstraints(minWidth: 18), height: 18, padding: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(color: C.redFill, borderRadius: BorderRadius.circular(9)), alignment: Alignment.center, child: Text(num_(s.unreadChats), textScaler: TextScaler.noScaling, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1, fontWeight: FontWeight.w700)))),
             ),
         ]),
       ]),

@@ -40,7 +40,7 @@ class SutroApp extends StatefulWidget {
   State<SutroApp> createState() => _SutroAppState();
 }
 
-class _SutroAppState extends State<SutroApp> {
+class _SutroAppState extends State<SutroApp> with WidgetsBindingObserver {
   late final GoRouter _router = buildRouter(widget.session, widget.initial);
   late final _posts = PostStore(widget.session.repos.posts);
 
@@ -48,6 +48,26 @@ class _SutroAppState extends State<SutroApp> {
   void initState() {
     super.initState();
     widget.session.addListener(_onSession);
+    WidgetsBinding.instance.addObserver(this);
+    themeMode.addListener(_onTheme);
+    C.isDark = _dark;
+  }
+
+  bool get _dark => themeMode.value == 'dark' || themeMode.value == 'system' && WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+
+  @override
+  void didChangePlatformBrightness() => _onTheme();
+
+  /// Every widget reads its colours again. Nothing is thrown away, so a half written post stays.
+  void _onTheme() {
+    if (C.isDark == _dark) return;
+    C.isDark = _dark;
+    void again(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(again);
+    }
+
+    again(context as Element);
   }
 
   void _onSession() {
@@ -57,6 +77,8 @@ class _SutroAppState extends State<SutroApp> {
   @override
   void dispose() {
     widget.session.removeListener(_onSession);
+    WidgetsBinding.instance.removeObserver(this);
+    themeMode.removeListener(_onTheme);
     _router.dispose();
     super.dispose();
   }

@@ -69,8 +69,10 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /communities/{id}/posts` | `category` (`notice`, `help`, `job`, `event`), `cursor` | Posts, paged |
 | `POST /posts` | `text`, `audience` (`everyone`, `institute`, `connections`), `media_ids`, `poll` (`question`, `options`), `shared_post_id`, `group_id`, `community_id`. In a community also `category` (`help`, `job`, `notice`, `event`) and `title` | Post. `status` is `waiting` when a group admin has to approve it first |
 | `GET /posts/{id}` | nothing | Post |
+| `PATCH /posts/{id}` | `text`, and `title` for a notice or an event | Post with `edited: true`. Only the author. In a group that checks posts `status` is `waiting` again |
 | `DELETE /posts/{id}` | nothing | nothing |
 | `PUT /posts/{id}/reaction` | `type` or `null` to take it back | nothing |
+| `GET /posts/{id}/reactions` | `cursor` | list of `user`, `type`, paged with `total` |
 | `PUT /posts/{id}/save` | `saved` | nothing |
 | `POST /posts/{id}/hide` | nothing | nothing |
 | `POST /posts/{id}/report` | `reason` | nothing |
@@ -79,6 +81,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /posts/{id}/comments` | `cursor` | Comments, paged |
 | `POST /posts/{id}/comments` | `text`, `parent_id` | Comment |
 | `PUT /comments/{id}/like` | `liked` | nothing |
+| `DELETE /comments/{id}` | nothing | nothing. The writer of the comment or of the post. Its replies go too |
 | `GET /videos/{id}` | nothing | Video. Adds one view |
 
 ## Stories
@@ -88,6 +91,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | `GET /stories` | nothing | Story list items that are still live (`story_hours` in `/config`) |
 | `POST /stories` | `background` (`blue`, `gold`, `teal`, `black`), `media_id`, `layout` (see Story list item). `text` instead of `layout` still works | nothing |
 | `POST /stories/{id}/seen` | nothing | nothing |
+| `GET /stories/{id}/viewers` | `cursor` | list of `user`, `liked`, paged with `total`. Only for the maker. The maker's own stories also have `views_count` in `GET /stories` |
 | `PUT /stories/{id}/like` | `liked` | nothing |
 | `POST /stories/{id}/reply` | `text` | nothing. Goes to the private chat |
 | `DELETE /stories/{id}` | nothing | nothing |

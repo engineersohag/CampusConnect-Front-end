@@ -42,7 +42,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Material(
-                          color: Colors.white,
+                          color: C.card,
                           child: InkWell(
                             onTap: () => context.push('/community/${c.id}'),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -85,7 +85,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   String _cat = 'all';
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: darkBars,
+        value: pageBars,
         child: Scaffold(
           backgroundColor: C.grey,
           body: StatusShade(cover: 150, child: Loader<Community>(
@@ -117,7 +117,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         child: Row(spacing: 8, children: [Expanded(child: _CommunityJoin(c, wide: true)), if (c.canPost) Expanded(child: SButton.small('Create post'.tr, () => context.push('/create', extra: CreateArgs(communityId: c.id, placeName: c.name, canNotice: c.canNotice)), wide: true))]),
                       ),
                   ]),
-                  Container(color: Colors.white, padding: const EdgeInsets.only(bottom: 12), child: ChipsRow(const {'all': 'All', 'notice': 'Notices', 'help': 'Study help', 'job': 'Jobs', 'event': 'Events'}, _cat, (v) => setState(() => _cat = v), pad: 16)),
+                  Container(color: C.card, padding: const EdgeInsets.only(bottom: 12), child: ChipsRow(const {'all': 'All', 'notice': 'Notices', 'help': 'Study help', 'job': 'Jobs', 'event': 'Events'}, _cat, (v) => setState(() => _cat = v), pad: 16)),
                   gap8,
                 ],
               );
@@ -150,7 +150,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
         body: Form(
           key: _form,
           child: FormPage(children: [
-            Note(LucideIcons.info, 'Communities are open to many people, so an admin approves each new one. For your own batch or team, make a group.'.tr, bg: C.tint, fg: C.navy),
+            Note(LucideIcons.info, 'Communities are open to many people, so an admin approves each new one. For your own batch or team, make a group.'.tr, bg: C.tint, fg: C.navyInk),
             Field('Community name'.tr, _name, hint: 'For example: Robotics Bangladesh'.tr, validate: required_, maxLength: 80),
             Field('Description'.tr, _about, hint: 'Who is it for and what is shared here?'.tr, lines: 3, validate: required_, maxLength: 400),
             FieldLabel('What is it about?'.tr),

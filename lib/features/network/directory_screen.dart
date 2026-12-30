@@ -61,7 +61,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
           SliverToBoxAdapter(
             child: Container(
               margin: const EdgeInsets.only(bottom: 8),
-              color: Colors.white,
+              color: C.card,
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(spacing: 10, children: [
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: SearchBox('Name, company or city'.tr, (v) => _set(() => _q = v))),
@@ -87,7 +87,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
   Widget _card(User u) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(
-          color: Colors.white,
+          color: C.card,
           child: InkWell(
             onTap: () => openProfile(context, u.id),
             child: Padding(
@@ -98,7 +98,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     NameRow(u, size: 17),
                     Muted([('${u.technology.tr} ${digits('${u.passingYear ?? ''}')}').trim(), if (u.jobTitle.isNotEmpty) u.jobTitle, if (u.city.isNotEmpty) u.city.tr].join(', ')),
-                    if (u.mentoring) Padding(padding: const EdgeInsets.only(top: 3), child: Row(spacing: 6, children: [const Icon(LucideIcons.handHeart, size: 17, color: C.teal), Flexible(child: Text('Open to mentoring'.tr, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.teal)))])),
+                    if (u.mentoring) Padding(padding: const EdgeInsets.only(top: 3), child: Row(spacing: 6, children: [Icon(LucideIcons.handHeart, size: 17, color: C.teal), Flexible(child: Text('Open to mentoring'.tr, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.teal)))])),
                     Padding(padding: const EdgeInsets.only(top: 10), child: Wrap(spacing: 8, runSpacing: 8, children: [ConnectButton(u), SButton.small('Message'.tr, () => openChatWith(context, u), kind: Btn.plain)])),
                   ]),
                 ),

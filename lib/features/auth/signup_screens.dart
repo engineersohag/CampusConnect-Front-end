@@ -8,13 +8,13 @@ import '../../widgets/badges.dart';
 import '../../widgets/common.dart';
 
 class StepBar extends StatelessWidget {
-  const StepBar(this.step, this.of, this.label, {super.key, this.color = C.blue});
+  const StepBar(this.step, this.of, this.label, {super.key, this.color});
   final int step, of;
   final String label;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: [
-        Row(spacing: 6, children: [for (var i = 1; i <= of; i++) Expanded(child: Container(height: 5, decoration: BoxDecoration(color: i <= step ? color : const Color(0xFFD3D6DA), borderRadius: BorderRadius.circular(3))))]),
+        Row(spacing: 6, children: [for (var i = 1; i <= of; i++) Expanded(child: Container(height: 5, decoration: BoxDecoration(color: i <= step ? color ?? C.blue : C.pick(0xFFD3D6DA, 0xFF3A424D), borderRadius: BorderRadius.circular(3))))]),
         Muted('Step {0} of {1}, {2}'.trf([step, of, label.tr])),
       ]);
 }
@@ -34,7 +34,7 @@ class _RoleScreenState extends State<RoleScreen> {
       button: true,
       selected: on,
       child: Material(
-        color: on ? roleTint(r) : Colors.white,
+        color: on ? roleTint(r) : C.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: on ? color : C.border, width: on ? 2.5 : 1.5)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -42,7 +42,7 @@ class _RoleScreenState extends State<RoleScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(spacing: 14, children: [
-              Container(width: 52, height: 52, decoration: BoxDecoration(shape: BoxShape.circle, color: color), child: Icon(icon, size: 26, color: Colors.white)),
+              Container(width: 52, height: 52, decoration: BoxDecoration(shape: BoxShape.circle, color: C.fill(color)), child: Icon(icon, size: 26, color: Colors.white)),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold(title.tr, size: 18), Muted(sub.tr, size: 15)])),
               Icon(on ? LucideIcons.circleCheck : LucideIcons.circle, size: 25, color: on ? color : C.border),
             ]),
@@ -168,7 +168,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 MergeSemantics(
                   child: InkWell(
                     onTap: () => setState(() => _agree = !_agree),
-                    child: Row(children: [Checkbox(value: _agree, activeColor: C.blue, onChanged: (v) => setState(() => _agree = v!)), Expanded(child: Text('I agree to the community rules and privacy policy'.tr, style: const TextStyle(fontSize: 15, height: 1.35)))]),
+                    child: Row(children: [Checkbox(value: _agree, activeColor: C.blueFill, onChanged: (v) => setState(() => _agree = v!)), Expanded(child: Text('I agree to the community rules and privacy policy'.tr, style: const TextStyle(fontSize: 15, height: 1.35)))]),
                   ),
                 ),
               ]),

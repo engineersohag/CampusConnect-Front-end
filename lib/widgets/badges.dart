@@ -6,6 +6,8 @@ import '../data/models.dart';
 
 const _year = [Color(0xFF2A78C4), Color(0xFF0A5FB4), Color(0xFF083B73), Color(0xFF1B1F24)];
 const _yearTint = [Color(0xFFE9F3FC), Color(0xFFDCEBFA), Color(0xFFD3E0F0), Color(0xFFE2E4E8)];
+Color _semesterInk(int n) => C.isDark ? const Color(0xFFBBD9F6) : semesterColor(n);
+Color _semesterTint(int n) => C.isDark ? const Color(0xFF1D3A59) : _yearTint[(n.clamp(1, 8) - 1) ~/ 2];
 Color semesterColor(int n) => _year[(n.clamp(1, 8) - 1) ~/ 2];
 
 Color roleColor(Role r) => switch (r) { Role.student => C.blue, Role.teacher => C.teal, Role.alumni => C.brown };
@@ -76,8 +78,8 @@ class _BadgePainter extends CustomPainter {
         c.restore();
       case BadgeKind.teacher:
         c.drawCircle(o, 34, p..color = Colors.white);
-        c.drawCircle(o, 31, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = C.teal);
-        c.drawCircle(o, 25, p..color = C.teal);
+        c.drawCircle(o, 31, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = C.tealFill);
+        c.drawCircle(o, 25, p..color = C.tealFill);
         final book = Path()
           ..moveTo(34, 26)..relativeCubicTo(-4, -3, -10, -3.5, -14, -2.5)..lineTo(20, 45)..relativeCubicTo(4, -1, 10, -.5, 14, 2.5)..close()
           ..moveTo(36, 26)..relativeCubicTo(4, -3, 10, -3.5, 14, -2.5)..lineTo(50, 45)..relativeCubicTo(-4, -1, -10, -.5, -14, 2.5)..close();
@@ -115,7 +117,7 @@ class _BadgePainter extends CustomPainter {
           c.translate(56, 56);
           c.scale(Curves.easeOutBack.transform(_part(.6, 1)));
           c.drawCircle(Offset.zero, 12.5, p..color = Colors.white);
-          c.drawCircle(Offset.zero, 10.5, p..color = C.blue);
+          c.drawCircle(Offset.zero, 10.5, p..color = C.blueFill);
           c.drawPath(Path()..moveTo(-5, .2)..relativeLineTo(3.6, 3.6)..relativeLineTo(6.6, -7), Paint()..style = PaintingStyle.stroke..strokeWidth = 2.8..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round..color = Colors.white);
           c.restore();
         }
@@ -123,10 +125,10 @@ class _BadgePainter extends CustomPainter {
   }
 
   void _cap(Canvas c) {
-    final p = Paint()..color = C.ink;
+    final p = Paint()..color = C.inkFixed;
     c.drawPath(Path()..moveTo(35, 23)..lineTo(16, 32)..relativeLineTo(19, 9)..relativeLineTo(19, -9)..close(), p);
     c.drawPath(Path()..moveTo(24.5, 38)..relativeLineTo(0, 7)..relativeCubicTo(5, 4.5, 16, 4.5, 21, 0)..relativeLineTo(0, -7)..lineTo(35, 43)..close(), p);
-    c.drawLine(const Offset(51, 33.5), const Offset(51, 44), Paint()..color = C.ink..strokeWidth = 2.5..strokeCap = StrokeCap.round);
+    c.drawLine(const Offset(51, 33.5), const Offset(51, 44), Paint()..color = C.inkFixed..strokeWidth = 2.5..strokeCap = StrokeCap.round);
     c.drawCircle(const Offset(51, 45.5), 2.3, p);
   }
 
@@ -149,7 +151,7 @@ class RoleTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = user.semester;
-    if (user.role == Role.student && n != null) return TagLabel('{0} sem'.trf([ordinal(n)]), semesterColor(n), _yearTint[(n.clamp(1, 8) - 1) ~/ 2]);
+    if (user.role == Role.student && n != null) return TagLabel('{0} sem'.trf([ordinal(n)]), _semesterInk(n), _semesterTint(n));
     final tag = TagLabel(roleName(user.role).tr, roleColor(user.role), roleTint(user.role));
     if (user.role != Role.alumni || !user.verified) return tag;
     return Row(mainAxisSize: MainAxisSize.min, children: [tag, const SizedBox(width: 6), const SutroBadge(BadgeKind.alumniVerified, size: 20)]);

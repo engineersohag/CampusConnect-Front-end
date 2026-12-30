@@ -100,6 +100,20 @@ class SampleBackend implements Transport {
         if (x['by'] != uid) _fail(403, 'You can only delete your own post.');
         posts.remove(x);
         return {};
+      case 'PATCH posts/#':
+        final x = _find(posts, n(1));
+        if (x['by'] != uid) _fail(404, 'This is no longer available.');
+        if ('${b['text'] ?? ''}'.trim().isEmpty && (x['media'] as List).isEmpty && x['poll'] == null && x['shared'] == null) _fail(422, 'Write something or add a photo first.');
+        x.addAll({'text': b['text'], 'title': b['title'] ?? x['title'], 'edited': true});
+        return _ok(_post(x));
+      case 'GET posts/#/reactions':
+        final r = (_find(posts, n(1))['react'] as Map?) ?? {};
+        return _ok([for (final e in r.entries) {'user': _user(_find(users, e.key)), 'type': e.value}], {'next_cursor': null, 'total': r.length});
+      case 'DELETE comments/#':
+        final c = _find(comments, n(1));
+        if (c['by'] != uid && _find(posts, c['post'])['by'] != uid) _fail(403, 'You can only delete your own comment.');
+        comments.removeWhere((x) => x['id'] == c['id'] || x['parent_id'] == c['id']);
+        return {};
       case 'PUT posts/#/reaction':
         final r = (_find(posts, n(1))['react'] ??= <int, String>{}) as Map;
         if (b['type'] == null) { r.remove(uid); } else { r[uid] = b['type']; }
@@ -135,11 +149,14 @@ class SampleBackend implements Transport {
           byUser.putIfAbsent(s['by'], () => []).add(s);
         }
         final ids = byUser.keys.toList()..sort((a, b) => (b == uid ? 1 : 0) - (a == uid ? 1 : 0));
-        return _ok([for (final i in ids) {'user': _user(_find(users, i)), 'stories': [for (final s in byUser[i]!) {...s, 'seen': (s['seen'] as Set?)?.contains(uid) ?? false, 'liked': (s['liked'] as Set?)?.contains(uid) ?? false}]}]);
+        return _ok([for (final i in ids) {'user': _user(_find(users, i)), 'stories': [for (final s in byUser[i]!) {...s, if (i == uid) 'views_count': ({...?(s['seen'] as Set?)}..remove(uid)).length, 'seen': (s['seen'] as Set?)?.contains(uid) ?? false, 'liked': (s['liked'] as Set?)?.contains(uid) ?? false}]}]);
       case 'POST stories':
         final m = _media[b['media_id']];
         stories.add({'id': _next, 'by': uid, 'text': b['text'] ?? [for (final t in (b['layout'] as Map?)?['texts'] as List? ?? const []) t['text']].join('\n'), 'background': b['background'], 'layout': b['layout'], 'media_url': m?['url'], 'media_type': m?['type'], 'created_at': _now});
         return {};
+      case 'GET stories/#/viewers':
+        final s = _find(stories, n(1)), seen = {...?(s['seen'] as Set?)}..remove(s['by']);
+        return _ok([for (final i in seen) {'user': _user(_find(users, i as int)), 'liked': (s['liked'] as Set?)?.contains(i) ?? false}], {'next_cursor': null, 'total': seen.length});
       case 'POST stories/#/seen': ((_find(stories, n(1))['seen'] ??= <int>{}) as Set).add(uid); return {};
       case 'PUT stories/#/like': final s = (_find(stories, n(1))['liked'] ??= <int>{}) as Set; b['liked'] == true ? s.add(uid) : s.remove(uid); return {};
       case 'POST stories/#/reply': _addMessage(_direct(_find(stories, n(1))['by']), {'type': 'text', 'text': b['text']}); return {};
@@ -311,7 +328,7 @@ class SampleBackend implements Transport {
       'shared_post': x['shared'] == null || !posts.any((s) => s['id'] == x['shared']) ? null : _post(_find(posts, x['shared'])),
       'my_reaction': react[_uid], 'reactions_count': (x['base'] ?? 0) + react.length, 'comments_count': (x['base_comments'] ?? 0) + comments.where((k) => k['post'] == x['id']).length,
       'saved': _saved[_uid]?.contains(x['id']) ?? false, 'pinned': x['pinned'] == true,
-      'status': x['waiting'] == true ? 'waiting' : 'live', 'category': x['category'],
+      'status': x['waiting'] == true ? 'waiting' : 'live', 'category': x['category'], 'edited': x['edited'] == true,
     };
   }
 

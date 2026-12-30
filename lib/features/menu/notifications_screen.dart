@@ -18,15 +18,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   String _tab = 'all';
 
   (IconData, Color) _icon(String t) => switch (t) {
-        'like' => (LucideIcons.thumbsUp, C.blue),
-        'comment' => (LucideIcons.messageCircle, C.blue),
-        'mention' => (LucideIcons.atSign, C.brown),
-        'connection_request' || 'connection_accepted' => (LucideIcons.userPlus, C.teal),
-        'group_invite' => (LucideIcons.calendar, C.red),
-        'group_request' => (LucideIcons.userPlus, C.teal),
-        'group_post' => (LucideIcons.fileCheck, C.brown),
+        'like' => (LucideIcons.thumbsUp, C.blueFill),
+        'comment' => (LucideIcons.messageCircle, C.blueFill),
+        'mention' => (LucideIcons.atSign, C.brownFill),
+        'connection_request' || 'connection_accepted' => (LucideIcons.userPlus, C.tealFill),
+        'group_invite' => (LucideIcons.calendar, C.redFill),
+        'group_request' => (LucideIcons.userPlus, C.tealFill),
+        'group_post' => (LucideIcons.fileCheck, C.brownFill),
         'review' => (LucideIcons.shieldCheck, C.navy),
-        'share' => (LucideIcons.share2, C.teal),
+        'share' => (LucideIcons.share2, C.tealFill),
         _ => (LucideIcons.bell, C.navy),
       };
 
@@ -80,8 +80,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final semester = n.type == 'semester';
     return Material(
       key: ValueKey(n.id),
-      color: n.read ? Colors.white : C.tint,
-      shape: const Border(bottom: BorderSide(color: C.line)),
+      color: n.read ? C.card : C.tint,
+      shape: Border(bottom: BorderSide(color: C.line)),
       child: InkWell(
         onTap: () => _open(n),
         child: Padding(
@@ -92,7 +92,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             else
               Stack(clipBehavior: Clip.none, children: [
                 Avatar(n.actor, size: 52),
-                Positioned(right: -4, bottom: -4, child: Container(width: 24, height: 24, decoration: BoxDecoration(shape: BoxShape.circle, color: color, border: Border.all(color: Colors.white, width: 2)), child: Icon(icon, size: 12, color: Colors.white))),
+                Positioned(right: -4, bottom: -4, child: Container(width: 24, height: 24, decoration: BoxDecoration(shape: BoxShape.circle, color: color, border: Border.all(color: C.card, width: 2)), child: Icon(icon, size: 12, color: Colors.white))),
               ]),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

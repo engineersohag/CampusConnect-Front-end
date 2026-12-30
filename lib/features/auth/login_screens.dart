@@ -54,7 +54,7 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: darkBars,
+        value: pageBars,
         child: Scaffold(
           body: Column(children: [
             SizedBox(
@@ -65,7 +65,7 @@ class WelcomeScreen extends StatelessWidget {
                   left: 0,
                   right: 0,
                   bottom: 14,
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 12, children: [for (final k in ['sadia', 'kamrul', 'nusrat']) ExcludeSemantics(child: Avatar(User({'id': 0, 'name': '', 'avatar_url': face(k)}), size: 84, ring: Colors.white, ringWidth: 4))]),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 12, children: [for (final k in ['sadia', 'kamrul', 'nusrat']) ExcludeSemantics(child: Avatar(User({'id': 0, 'name': '', 'avatar_url': face(k)}), size: 84, ring: C.card, ringWidth: 4))]),
                 ),
               ]),
             ),
@@ -74,7 +74,7 @@ class WelcomeScreen extends StatelessWidget {
                 top: false,
                 child: FormPage(fill: true, children: [
                   H1('Your campus stays with you'.tr),
-                  Text('Ask a senior, find your batch, and hear from teachers after you leave the classroom.'.tr, style: const TextStyle(fontSize: 17, height: 1.45, color: C.muted)),
+                  Text('Ask a senior, find your batch, and hear from teachers after you leave the classroom.'.tr, style: TextStyle(fontSize: 17, height: 1.45, color: C.muted)),
                   Row(spacing: 8, children: [for (final r in Role.values) TagLabel(roleName(r).tr, roleColor(r), roleTint(r))]),
                   const Spacer(),
                   SButton('Create account'.tr, () => context.push('/signup')),
@@ -128,14 +128,14 @@ class _LoginScreenState extends State<LoginScreen> {
     final s = context.session, google = s.loginWith('google'), both = s.loginWith('email') && s.loginWith('roll');
     if (!both) _by = s.loginWith('roll') ? 'roll' : 'email';
     return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: darkBars,
+        value: pageBars,
         child: Scaffold(
           body: SafeArea(
             child: Form(
               key: _form,
               child: AutofillGroup(
                 child: FormPage(fill: true, children: [
-                  const Row(children: [SutroMark(52), SizedBox(width: 6), Text('Sutro', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: C.navy, height: 1, letterSpacing: -.6))]),
+                  Row(children: [SutroMark(52), SizedBox(width: 6), Text('Sutro', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: C.navyInk, height: 1, letterSpacing: -.6))]),
                   H1('Log in'.tr),
                   if (google) AsyncButton('Continue with Google'.tr, _google, kind: Btn.plain, leading: Image.asset('assets/brand/google.png', width: 20, height: 20)),
                   if (google) Row(children: [const Expanded(child: Divider()), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Muted('or use your account'.tr)), const Expanded(child: Divider())]),
@@ -160,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   AsyncButton('Log in'.tr, _login),
                   if (AppConfig.useSample) _demo(),
                   const Spacer(),
-                  Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('New here?'.tr, style: const TextStyle(color: C.muted)), LinkText('Create account'.tr, () => context.push('/signup'))]),
+                  Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('New here?'.tr, style: TextStyle(color: C.muted)), LinkText('Create account'.tr, () => context.push('/signup'))]),
                 ]),
               ),
             ),

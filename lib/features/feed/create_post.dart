@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -48,9 +50,27 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   bool get _titled => _cat == 'notice' || _cat == 'event';
   bool _left = false;
 
+  /// One draft for each member and each place to write in. Only the words are kept.
+  late final String? _draft = widget.args.share != null || widget.args.text.isNotEmpty ? null : 'draft_${context.session.me?.id}_${widget.args.groupId != null ? 'g${widget.args.groupId}' : widget.args.communityId != null ? 'c${widget.args.communityId}' : 'me'}';
+
+  Future<void> _findDraft() async {
+    if (_draft == null) return;
+    final t = (await SharedPreferences.getInstance()).getString(_draft) ?? '';
+    if (t.isEmpty || !mounted || _text.text.isNotEmpty) return;
+    setState(() => _text.text = t);
+    context.toast('Your draft is back'.tr);
+  }
+
+  Future<void> _keep(String? t) async {
+    if (_draft == null) return;
+    final p = await SharedPreferences.getInstance();
+    t == null || t.trim().isEmpty ? await p.remove(_draft) : await p.setString(_draft, t);
+  }
+
   @override
   void initState() {
     super.initState();
+    _findDraft();
     if (widget.args.start == 'photo') WidgetsBinding.instance.addPostFrameCallback((_) => _addPhotos());
   }
 
@@ -88,6 +108,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       if (_titled) 'title': _title.text.trim(),
     });
     _left = true;
+    unawaited(_keep(null));
     bus.bump('posts');
     if (!mounted) return;
     context.toast((p.waiting ? 'Sent. A group admin checks it first.' : 'Your post is live').tr);
@@ -95,7 +116,29 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Future<void> _close() async {
-    if (_changed && !await confirm(context, title: 'Leave without posting?'.tr, body: 'What you wrote will be lost.'.tr, yes: 'Leave'.tr)) return;
+    if (_changed && _draft != null && _text.text.trim().isNotEmpty) {
+      final more = _photos.isNotEmpty || _question.text.isNotEmpty || _title.text.isNotEmpty;
+      final save = await showSheet<bool>(
+        context,
+        (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          H1('Keep this for later?'.tr, size: 20),
+          const SizedBox(height: 6),
+          Muted((more ? 'Only the text is kept. Photos, polls and titles are not.' : 'You find it here the next time you write.').tr, size: 16),
+          const SizedBox(height: 18),
+          SButton('Save draft'.tr, () => Navigator.pop(c, true)),
+          const SizedBox(height: 8),
+          SButton('Delete it'.tr, () => Navigator.pop(c, false), kind: Btn.danger),
+          const SizedBox(height: 8),
+          SButton('Keep writing'.tr, () => Navigator.pop(c), kind: Btn.quiet),
+        ]),
+      );
+      if (save == null) return;
+      await _keep(save ? _text.text : null);
+    } else if (_changed && !await confirm(context, title: 'Leave without posting?'.tr, body: 'What you wrote will be lost.'.tr, yes: 'Leave'.tr)) {
+      return;
+    } else if (!_changed) {
+      await _keep(null);
+    }
     _left = true;
     if (mounted) context.back();
   }
@@ -103,7 +146,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   @override
   Widget build(BuildContext context) {
     final me = context.watch<Session>().me, a = widget.args;
-    Widget tool(IconData i, String l, Color c, VoidCallback go) => Expanded(child: InkWell(onTap: go, child: Container(constraints: const BoxConstraints(minHeight: 52), child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 7, children: [Icon(i, size: 23, color: c), Text(l.tr, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.muted))]))));
+    Widget tool(IconData i, String l, Color c, VoidCallback go) => Expanded(child: InkWell(onTap: go, child: Container(constraints: const BoxConstraints(minHeight: 52), child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 7, children: [Icon(i, size: 23, color: c), Text(l.tr, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.muted))]))));
     return PopScope(
       canPop: _left,
       onPopInvokedWithResult: (did, _) {
@@ -126,7 +169,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: TextField(controller: _text, minLines: _photos.isEmpty && !_poll && a.share == null ? 6 : 3, maxLines: null, maxLength: 5000, textCapitalization: TextCapitalization.sentences, autofocus: a.start == null && a.text.isEmpty, style: const TextStyle(fontSize: 19, height: 1.45), decoration: InputDecoration(hintText: 'What do you want to share?'.tr, hintStyle: const TextStyle(fontSize: 19, color: C.muted), counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero)),
+            child: TextField(controller: _text, minLines: _photos.isEmpty && !_poll && a.share == null ? 6 : 3, maxLines: null, maxLength: 5000, textCapitalization: TextCapitalization.sentences, autofocus: a.start == null && a.text.isEmpty, style: const TextStyle(fontSize: 19, height: 1.45), decoration: InputDecoration(hintText: 'What do you want to share?'.tr, hintStyle: TextStyle(fontSize: 19, color: C.muted), counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero)),
           ),
           if (a.share != null) SharedPost(a.share!),
           for (final p in _photos)
@@ -149,8 +192,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         bottomNavigationBar: Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
           child: Material(
-            color: Colors.white,
-            shape: const Border(top: BorderSide(color: C.line)),
+            color: C.card,
+            shape: Border(top: BorderSide(color: C.line)),
             child: SafeArea(
               top: false,
               child: Row(children: [
