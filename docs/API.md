@@ -86,7 +86,7 @@ Semesters change on the server: on the start date set by admins (now 1 February 
 | Call | Sends | Returns in `data` |
 |---|---|---|
 | `GET /stories` | nothing | Story list items that are still live (`story_hours` in `/config`) |
-| `POST /stories` | `text`, `background`, `media_id` | nothing |
+| `POST /stories` | `background` (`blue`, `gold`, `teal`, `black`), `media_id`, `layout` (see Story list item). `text` instead of `layout` still works | nothing |
 | `POST /stories/{id}/seen` | nothing | nothing |
 | `PUT /stories/{id}/like` | `liked` | nothing |
 | `POST /stories/{id}/reply` | `text` | nothing. Goes to the private chat |
@@ -363,6 +363,11 @@ Send each reply right after its parent comment.
       "by": 2,
       "text": "১০ বছর পর আবার ক্যাম্পাসে। চায়ের দোকানটা এখনো আছে!",
       "media_url": "https://cdn.example.com/story.png",
+      "background": "black",
+      "layout": {
+        "media": { "x": 0.5, "y": 0.42, "scale": 1.6, "angle": 0 },
+        "texts": [{ "text": "আবার ক্যাম্পাসে", "color": "#FFFFFF", "box": true, "x": 0.5, "y": 0.8, "scale": 1.2, "angle": -0.1 }]
+      },
       "created_at": "2026-12-29T12:00:00Z",
       "seen": false,
       "liked": false
@@ -379,6 +384,8 @@ Send each reply right after its parent comment.
   ]
 }
 ```
+
+`layout` says where the member put things on a 9:16 page. `x` and `y` are the middle of the thing, from 0 to 1 of the page. At `scale` 1 a photo just fits inside the page and letters are 7.5% of the page width. `angle` is in radians. `null` for stories made before this existed.
 
 One item per member, my own first. `background` (`blue`, `gold`, `teal`) is used when there is no media. `media_type`: `image` or `video`.
 

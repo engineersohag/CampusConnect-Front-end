@@ -151,8 +151,8 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
           key: _form,
           child: FormPage(children: [
             Note(LucideIcons.info, 'Communities are open to many people, so an admin approves each new one. For your own batch or team, make a group.'.tr, bg: C.tint, fg: C.navy),
-            Field('Community name'.tr, _name, validate: required_, maxLength: 80),
-            Field('Description'.tr, _about, lines: 3, validate: required_, maxLength: 400),
+            Field('Community name'.tr, _name, hint: 'For example: Robotics Bangladesh'.tr, validate: required_, maxLength: 80),
+            Field('Description'.tr, _about, hint: 'Who is it for and what is shared here?'.tr, lines: 3, validate: required_, maxLength: 400),
             FieldLabel('What is it about?'.tr),
             for (final (k, i, t, d) in [('institute', LucideIcons.school, 'An institute', 'One campus, all technologies'), ('technology', LucideIcons.cpu, 'A technology or topic', 'People from any institute'), ('city', LucideIcons.mapPin, 'A city', 'Alumni and students living nearby')])
               ChoiceTile(i, t.tr, d.tr, _topic == k, () => setState(() => _topic = k)),

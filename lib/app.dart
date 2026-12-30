@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -113,6 +114,33 @@ String? guard(Session s, String at) {
   }
 }
 
+/// Keeps what a page was opened with, such as the group of a new post. Without it the router
+/// drops that whenever the session changes, and the page starts over with nothing.
+class _KeepExtra extends Codec<Object?, Object?> {
+  static final _kept = <Object>[];
+  @override
+  Converter<Object?, Object?> get encoder => const _Extra(_keep);
+  @override
+  Converter<Object?, Object?> get decoder => const _Extra(_find);
+
+  static Object? _keep(Object? o) {
+    if (o == null) return null;
+    final i = _kept.indexWhere((x) => identical(x, o));
+    if (i >= 0) return i;
+    _kept.add(o);
+    return _kept.length - 1;
+  }
+
+  static Object? _find(Object? i) => i is int && i < _kept.length ? _kept[i] : null;
+}
+
+class _Extra extends Converter<Object?, Object?> {
+  const _Extra(this.change);
+  final Object? Function(Object?) change;
+  @override
+  Object? convert(Object? input) => change(input);
+}
+
 GoRouter buildRouter(Session session, String initial) {
   int id(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '') ?? 0;
   GoRoute page(String path, Widget Function(GoRouterState) f) => GoRoute(path: path, parentNavigatorKey: rootKey, builder: (_, s) => f(s));
@@ -121,6 +149,7 @@ GoRouter buildRouter(Session session, String initial) {
     navigatorKey: rootKey,
     initialLocation: initial,
     refreshListenable: session,
+    extraCodec: _KeepExtra(),
     redirect: (_, s) => guard(session, s.matchedLocation),
     errorBuilder: (_, _) => const NotFoundScreen(),
     routes: [

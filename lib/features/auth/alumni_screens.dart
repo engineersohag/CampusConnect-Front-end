@@ -113,7 +113,7 @@ class _AlumniVerifyScreenState extends State<AlumniVerifyScreen> {
               child: FormPage(gap: 14, children: [
                 if (me.review == 'rejected') Note(LucideIcons.circleAlert, 'The last photo was not accepted. Send a clear one and we check again.'.tr, bg: C.redTint, fg: const Color(0xFF7D141B)),
                 Row(spacing: 14, children: [const SutroBadge(BadgeKind.alumniVerified), Expanded(child: Text('Send one photo. Your account keeps working while an admin checks it.'.tr))]),
-                Field('Board roll number'.tr, _roll, icon: LucideIcons.hash, type: TextInputType.number, maxLength: 6, optional: true, validate: rollOptional, help: 'Forgot it? Leave this empty, the photo is enough.'.tr),
+                Field('Board roll number'.tr, _roll, hint: '6 digit roll'.tr, icon: LucideIcons.hash, type: TextInputType.number, maxLength: 6, optional: true, validate: rollOptional, help: 'Forgot it? Leave this empty, the photo is enough.'.tr),
                 FieldLabel('Which card do you have?'.tr),
                 Row(spacing: 12, children: [_tile(_docs[0]), _tile(_docs[1])]),
                 Row(spacing: 12, children: [_tile(_docs[2]), _tile(_docs[3])]),

@@ -125,7 +125,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                       ],
                     UploadStage.ready => [Note(LucideIcons.circleCheck, 'Video is ready to post'.tr, bg: C.tealTint, fg: C.tealInk)],
                   },
-                  Field('Title'.tr, _title, maxLength: 120),
+                  Field('Title'.tr, _title, hint: 'For example: How a transformer works'.tr, maxLength: 120),
                   Field('Description'.tr, _about, lines: 3, optional: true, hint: 'What will people learn from this video?'.tr),
                 ]),
               ),

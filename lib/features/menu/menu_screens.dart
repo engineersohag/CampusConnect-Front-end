@@ -167,8 +167,8 @@ class _PasswordSheetState extends State<_PasswordSheet> {
           Text('We send a code to {0} first.'.trf([widget.email])),
           AsyncButton('Send code'.tr, () async { final t = await auth.forgot(widget.email); if (mounted) setState(() => _to = t); }),
         ] else ...[
-          Field('6 digit code'.tr, _code, type: TextInputType.number, maxLength: 6, validate: (v) => v.length == 6 ? null : 'The code has 6 digits'),
-          Field('New password'.tr, _new, password: true, help: 'At least 8 characters.'.tr, validate: passwordRule),
+          Field('6 digit code'.tr, _code, hint: '000000', type: TextInputType.number, maxLength: 6, validate: (v) => v.length == 6 ? null : 'The code has 6 digits'),
+          Field('New password'.tr, _new, hint: 'Write a new password'.tr, password: true, help: 'At least 8 characters.'.tr, validate: passwordRule),
           AsyncButton('Save new password'.tr, () async {
             if (!_form.currentState!.validate()) return;
             await auth.reset(widget.email, _code.text, _new.text);

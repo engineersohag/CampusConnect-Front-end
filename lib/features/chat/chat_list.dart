@@ -113,7 +113,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
             SearchBox('Search your connections'.tr, (v) => setState(() => _q = v.toLowerCase())),
             const SizedBox(height: 12),
             Muted('Choose one person for a private chat, or more for a group chat.'.tr, size: 15),
-            if (_ids.length > 1) Padding(padding: const EdgeInsets.only(top: 12), child: Field('Group chat name'.tr, _name, optional: true, maxLength: 60)),
+            if (_ids.length > 1) Padding(padding: const EdgeInsets.only(top: 12), child: Field('Group chat name'.tr, _name, hint: 'For example: Project team'.tr, optional: true, maxLength: 60)),
             gap8,
             if (p.items.isEmpty) EmptyState(LucideIcons.users, 'No connections yet'.tr, sub: 'Connect with people first, then you can chat.'.tr, action: 'Find people'.tr, onAction: () => context.go('/network')),
             for (final u in p.items)

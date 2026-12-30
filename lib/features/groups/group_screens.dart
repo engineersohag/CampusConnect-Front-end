@@ -260,8 +260,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                   ? ClipRRect(borderRadius: BorderRadius.circular(8), child: AppImage(localUrl(_cover!), height: 130, width: double.infinity))
                   : CustomPaint(painter: DashedBorder(), child: SizedBox(height: 96, child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 10, children: [const Icon(LucideIcons.imagePlus, size: 26, color: C.blue), Text('Add cover photo'.tr, style: const TextStyle(fontWeight: FontWeight.w600, color: C.blue))]))),
             ),
-            Field('Group name'.tr, _name, validate: required_, maxLength: 80),
-            Field('What is it for?'.tr, _about, lines: 2, maxLength: 300),
+            Field('Group name'.tr, _name, hint: 'For example: 5th semester project'.tr, validate: required_, maxLength: 80),
+            Field('What is it for?'.tr, _about, hint: 'Class notes, project work, reunion plans'.tr, lines: 2, maxLength: 300),
             FieldLabel('Who can join?'.tr),
             for (final (k, i, t, d) in [('public', LucideIcons.globe, 'Public', 'Anyone verified can see posts and join'), ('private', LucideIcons.lock, 'Private', 'People ask to join, members see posts'), ('hidden', LucideIcons.eyeOff, 'Hidden', 'Only invited people can find it')])
               ChoiceTile(i, t.tr, d.tr, _privacy == k, () => setState(() => _privacy = k)),

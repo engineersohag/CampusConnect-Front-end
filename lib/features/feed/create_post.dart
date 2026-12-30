@@ -122,7 +122,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           if (a.groupId == null && a.communityId == null) Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow(const {'everyone': 'Everyone', 'institute': 'My institute', 'connections': 'Connections'}, _audience, (v) => setState(() => _audience = v), pad: 16)),
           if (a.communityId != null) ...[
             Padding(padding: const EdgeInsets.only(top: 14), child: ChipsRow({'': 'Normal post', 'help': 'Study help', 'job': 'Job news', if (a.canNotice) 'notice': 'Notice', if (a.canNotice) 'event': 'Event'}, _cat, (v) => setState(() { _cat = v; if (_titled) _poll = false; }), pad: 16)),
-            if (_titled) Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Field('Title'.tr, _title, maxLength: 160)),
+            if (_titled) Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: Field('Title'.tr, _title, hint: 'For example: Lab closed on Sunday'.tr, maxLength: 160)),
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -140,8 +140,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: C.border, width: 1.5)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
-                Field('Poll question'.tr, _question, maxLength: 200),
-                for (final (i, o) in _options.indexed) Field('Option {0}'.trf([i + 1]), o, maxLength: 80),
+                Field('Poll question'.tr, _question, hint: 'For example: Which day suits you?'.tr, maxLength: 200),
+                for (final (i, o) in _options.indexed) Field('Option {0}'.trf([i + 1]), o, hint: 'Write a choice'.tr, maxLength: 80),
                 if (_options.length < 6) SButton.small('Add an option'.tr, () => setState(() => _options.add(TextEditingController())), icon: LucideIcons.plus, kind: Btn.quiet),
               ]),
             ),

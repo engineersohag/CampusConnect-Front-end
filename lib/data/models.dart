@@ -170,7 +170,10 @@ class Story {
   String? get mediaUrl => j['media_url'];
   bool get isVideo => j['media_type'] == 'video';
 
-  /// blue, gold or teal when there is no photo
+  /// Where the member put the photo and the texts. Older stories have none.
+  Object? get layout => j['layout'];
+
+  /// The colour behind everything: blue, gold, teal or black.
   String get background => j['background'] ?? 'blue';
   late final DateTime at = _date(j['created_at']);
   bool get seen => j['seen'] == true;
