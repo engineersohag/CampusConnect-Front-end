@@ -38,6 +38,13 @@ android {
     }
 
     signingConfigs {
+        // Same key for every test build, so a new APK installs over the one before. Not for Google Play.
+        create("test") {
+            storeFile = file("test-key.p12")
+            storePassword = "android"
+            keyAlias = "test"
+            keyPassword = "android"
+        }
         if (keys.containsKey("storeFile")) {
             create("release") {
                 storeFile = rootProject.file(keys.getProperty("storeFile"))
@@ -50,8 +57,13 @@ android {
 
     buildTypes {
         release {
-            // Without key.properties the APK gets the debug key: fine for testing, not for Google Play.
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // The code shrinker removed parts that the ads library opens by name (WorkDatabase),
+            // and the app closed at start on every phone. Turn it on only with keep rules and a
+            // green "phone" job on GitHub.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            // Without key.properties the APK gets the test key: fine for testing, not for Google Play.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("test")
         }
     }
 }

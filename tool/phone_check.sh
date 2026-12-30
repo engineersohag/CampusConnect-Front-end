@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Installs an APK on the connected phone or emulator, opens it, and fails when it does not stay open.
+set -uo pipefail
+app=com.campusconnect.sutro
+adb install -r "$1" || exit 1
+adb logcat -c
+adb shell am start -W -n $app/.MainActivity
+sleep 45
+pid=$(adb shell pidof $app | tr -d '\r')
+echo "== crashes"; adb logcat -d -b crash | tail -40
+echo "== app log"; adb logcat -d | grep -E "flutter|AndroidRuntime|$app" | tail -40
+adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png s.png > /dev/null
+echo "== screen"; base64 -w0 s.png; echo
+if [ -z "$pid" ]; then echo "::error::The app closed by itself."; exit 1; fi
+echo "The app is open (pid $pid)."
