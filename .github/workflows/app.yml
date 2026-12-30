@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        android: [29, 35]
+        android: [29, 31, 35]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
