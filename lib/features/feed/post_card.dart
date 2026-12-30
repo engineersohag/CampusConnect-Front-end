@@ -12,6 +12,7 @@ import '../../widgets/app_image.dart';
 import '../../widgets/common.dart';
 import 'create_post.dart';
 import 'edit_post.dart';
+import 'event_parts.dart';
 import 'people_sheet.dart';
 
 typedef Reaction = ({String key, IconData icon, Color color, String label});
@@ -40,8 +41,8 @@ class PostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final post = context.select<PostStore, Post?>((s) => s.gone(id) ? null : s[id]);
     if (post == null) return const SizedBox();
-    if (post.kind == 'notice') return _Notice(post, inPlace);
-    if (post.kind == 'event') return _Event(post, inPlace);
+    if (post.kind == 'notice') return _Notice(post, inPlace, !full);
+    if (post.kind == 'event') return _Event(post, inPlace, !full);
     return Material(
       color: C.card,
       child: InkWell(
@@ -333,29 +334,29 @@ class ReactionPicker extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice(this.post, this.inPlace);
+  const _Notice(this.post, this.inPlace, this.menu);
   final Post post;
-  final bool inPlace;
+  final bool inPlace, menu;
   @override
   Widget build(BuildContext context) => Material(
         color: C.pick(0xFFFFF6E3, 0xFF2A2212),
         child: InkWell(
-          onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [Icon(LucideIcons.megaphone, size: 25, color: C.brown), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted('${post.author.name}, ${ago(post.at)}'), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
+          onTap: menu ? () => context.push('/post/${post.id}') : null,
+          child: Padding(padding: EdgeInsets.fromLTRB(16, 14, menu ? 8 : 16, 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(LucideIcons.megaphone, size: 25, color: C.brown), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 17), Text(post.text, style: const TextStyle(fontSize: 15)), Muted([if (post.pinned) 'Pinned post'.tr, post.author.name, ago(post.at)].join(', ')), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))])), if (menu) IconBtn(LucideIcons.ellipsis, 'More options', () => showPostOptions(context, post), color: C.muted)])),
         ),
       );
 }
 
 class _Event extends StatelessWidget {
-  const _Event(this.post, this.inPlace);
+  const _Event(this.post, this.inPlace, this.menu);
   final Post post;
-  final bool inPlace;
+  final bool inPlace, menu;
   @override
   Widget build(BuildContext context) => Material(
         color: C.card,
         child: InkWell(
-          onTap: () => context.push('/post/${post.id}'),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [Icon(LucideIcons.calendar, size: 25, color: C.red), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 18), Muted(post.text, size: 15), Muted(post.author.name), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))]))])),
+          onTap: menu ? () => context.push('/post/${post.id}') : null,
+          child: Padding(padding: EdgeInsets.fromLTRB(16, 14, menu ? 8 : 16, 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [DateTile(post.event?.at), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (!inPlace && post.placeName != null) Bold(post.placeName!, size: 15), Bold(post.title, size: 18), Muted(post.text, size: 15), Muted([if (post.waiting) 'Waiting for a group admin'.tr, if (post.pinned) 'Pinned post'.tr, post.author.name].join(', ')), EventBox(post), if (post.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: PostMedia(post))])), if (menu) IconBtn(LucideIcons.ellipsis, 'More options', () => showPostOptions(context, post), color: C.muted)])),
         ),
       );
 }
@@ -457,19 +458,28 @@ void showPostOptions(BuildContext context, Post post, {VoidCallback? onGone}) {
           Navigator.pop(c);
           openEditPost(context, post);
         }, sub: 'Change the words'.tr, arrow: false),
+      if (post.canManage)
+        MenuLine(post.pinned ? LucideIcons.pinOff : LucideIcons.pin, (post.pinned ? 'Unpin post' : 'Pin post').tr, () async {
+          Navigator.pop(c);
+          final bus = context.bus;
+          if (await context.attempt(() => context.posts.pin(post.id, !post.pinned))) {
+            bus.bump('posts');
+            if (context.mounted) context.toast((post.pinned ? 'The post is not on top now' : 'The post stays on top').tr);
+          }
+        }, sub: post.pinned ? null : 'Keep it on top of {0}'.trf([post.placeName ?? '']), arrow: false),
       if (post.text.isNotEmpty)
         MenuLine(LucideIcons.copy, 'Copy text'.tr, () {
           Navigator.pop(c);
           Clipboard.setData(ClipboardData(text: post.text));
           context.toast('Text copied'.tr);
         }, arrow: false),
-      if (mine)
+      if (mine || post.canManage)
         MenuLine(LucideIcons.trash2, 'Delete post'.tr, () async {
           Navigator.pop(c);
           if (!await confirm(context, title: 'Delete this post?'.tr, body: 'It also removes the comments. You cannot undo this.'.tr, yes: 'Delete post'.tr) || !context.mounted) return;
           if (await context.attempt(() => context.posts.delete(post.id))) onGone?.call();
-        }, color: C.red, arrow: false)
-      else ...[
+        }, sub: mine ? null : 'You run this place'.tr, color: C.red, arrow: false),
+      if (!mine) ...[
         MenuLine(LucideIcons.eyeOff, 'Hide post'.tr, () async {
           Navigator.pop(c);
           if (await context.attempt(() => context.posts.hide(post.id)) && context.mounted) {

@@ -65,7 +65,12 @@ class PostRepo {
   Future<Page<Post>> list(String source, {String? cursor, Json? query}) async => _page(await _a.get(source, {...?query, 'cursor': cursor}), Post.fromJson);
   Future<Post> one(int id) async => Post.fromJson(_d(await _a.get('/posts/$id')));
   Future<Post> create(Json body) async => Post.fromJson(_d(await _a.post('/posts', body)));
-  Future<Post> edit(int id, String text, {String? title}) async => Post.fromJson(_d(await _a.patch('/posts/$id', {'text': text, 'title': ?title})));
+  Future<Post> edit(int id, String text, {String? title, DateTime? eventAt, String? eventPlace}) async => Post.fromJson(_d(await _a.patch('/posts/$id', {'text': text, 'title': ?title, 'event_at': ?eventAt?.toUtc().toIso8601String(), 'event_place': ?eventPlace})));
+  Future<Post> pin(int id, bool on) async => Post.fromJson(_d(await _a.put('/posts/$id/pin', {'pinned': on})));
+
+  /// [answer]: going, interested or null to take it back.
+  Future<Post> answerEvent(int id, String? answer) async => Post.fromJson(_d(await _a.put('/posts/$id/event-answer', {'answer': answer})));
+  Future<Page<(User, String)>> eventAnswers(int id, {String? cursor}) async => _page(await _a.get('/posts/$id/event-answers', {'cursor': cursor}), (j) => (User.fromJson(_d({'data': j['user']})), j['answer'] as String));
   Future<Page<(User, String)>> reactions(int id, {String? cursor}) async => _page(await _a.get('/posts/$id/reactions', {'cursor': cursor}), (j) => (User.fromJson(_d({'data': j['user']})), j['type'] as String));
   Future<void> delete(int id) => _a.delete('/posts/$id');
   Future<void> react(int id, String? type) => _a.put('/posts/$id/reaction', {'type': type});
@@ -77,6 +82,7 @@ class PostRepo {
   Future<Page<Comment>> comments(int id, {String? cursor}) async => _page(await _a.get('/posts/$id/comments', {'cursor': cursor}), Comment.fromJson);
   Future<Comment> comment(int id, String text, {int? parentId}) async => Comment.fromJson(_d(await _a.post('/posts/$id/comments', {'text': text, 'parent_id': parentId})));
   Future<void> likeComment(int id, bool on) => _a.put('/comments/$id/like', {'liked': on});
+  Future<Comment> editComment(int id, String text) async => Comment.fromJson(_d(await _a.patch('/comments/$id', {'text': text})));
   Future<void> deleteComment(int id) => _a.delete('/comments/$id');
   Future<VideoItem> video(int id) async => VideoItem.fromJson(_d(await _a.get('/videos/$id')));
 }
@@ -108,6 +114,9 @@ class PeopleRepo {
   Future<String> connect(int id, String action) async => _d(await _a.put('/users/$id/connection', {'action': action}))['connection'];
   Future<void> follow(int id, bool on) => _a.put('/users/$id/follow', {'following': on});
   Future<void> mute(int id, bool on) => _a.put('/users/$id/mute', {'muted': on});
+  Future<void> block(int id, bool on) => _a.put('/users/$id/block', {'blocked': on});
+  Future<List<User>> blocked() async => listOf((await _a.get('/me/blocked'))['data'], User.fromJson);
+  Future<Page<Media>> photos(int id, {String? cursor}) async => _page(await _a.get('/users/$id/photos', {'cursor': cursor}), Media.fromJson);
   Future<void> report(int id, String reason) => _a.post('/users/$id/report', {'reason': reason});
   Future<SearchResult> search(String q) async {
     final d = _d(await _a.get('/search', {'q': q}));
@@ -137,6 +146,9 @@ class GroupRepo {
   Future<Group> join(int id) async => Group.fromJson(_d(await _a.post('/groups/$id/join')));
   Future<void> leave(int id) => _a.post('/groups/$id/leave');
   Future<List<GroupMember>> members(int id) async => listOf((await _a.get('/groups/$id/members'))['data'], GroupMember.fromJson);
+  /// [role]: admin, moderator or member.
+  Future<void> setRole(int id, int userId, String role) => _a.put('/groups/$id/members/$userId', {'role': role});
+  Future<void> removeMember(int id, int userId) => _a.delete('/groups/$id/members/$userId');
   Future<List<User>> requests(int id) async => listOf((await _a.get('/groups/$id/requests'))['data'], User.fromJson);
   Future<void> answerRequest(int id, int userId, bool approve) => _a.put('/groups/$id/requests/$userId', {'approve': approve});
   Future<List<Post>> waiting(int id) async => listOf((await _a.get('/groups/$id/waiting'))['data'], Post.fromJson);
@@ -153,6 +165,7 @@ class CommunityRepo {
   Future<List<Community>> list(String scope) async => listOf((await _a.get('/communities', {'scope': scope}))['data'], Community.fromJson);
   Future<Community> one(int id) async => Community.fromJson(_d(await _a.get('/communities/$id')));
   Future<Community> create({required String name, required String about, required String topic}) async => Community.fromJson(_d(await _a.post('/communities', {'name': name, 'about': about, 'topic': topic})));
+  Future<Community> update(int id, Json change) async => Community.fromJson(_d(await _a.patch('/communities/$id', change)));
   Future<Community> join(int id, bool on) async => Community.fromJson(_d(await _a.put('/communities/$id/membership', {'joined': on})));
 }
 
@@ -168,10 +181,19 @@ class ChatRepo {
   /// Oldest first. [afterId] returns only newer messages, [beforeId] older ones.
   /// Also the newest message that someone else in the chat has read.
   Future<(List<Message>, int)> messages(int id, {int? afterId, int? beforeId}) async {
-    final r = await _a.get('/chats/$id/messages', {'after_id': afterId, 'before_id': beforeId});
-    return (listOf(r['data'], Message.fromJson), r['meta']?['seen_id'] as int? ?? 0);
+    final n = await news(id, afterId: afterId, beforeId: beforeId);
+    return (n.messages, n.seenId);
   }
-  Future<Message> send(int id, {String type = 'text', String text = '', int? mediaId, int? duration}) async => Message.fromJson(_d(await _a.post('/chats/$id/messages', {'type': type, 'text': text, 'media_id': mediaId, 'duration': duration})));
+
+  /// [since] is `now` of the last answer. With [afterId] it also brings older messages that changed after it.
+  Future<ChatNews> news(int id, {int? afterId, int? beforeId, int? since}) async {
+    final r = await _a.get('/chats/$id/messages', {'after_id': afterId, 'before_id': beforeId, 'since': since}), m = r['meta'] as Map? ?? {};
+    return ChatNews(listOf(r['data'], Message.fromJson), listOf(m['changed'], Message.fromJson), m['seen_id'] as int? ?? 0, m['now'] as int?);
+  }
+
+  Future<Message> send(int id, {String type = 'text', String text = '', int? mediaId, int? duration, int? replyTo}) async => Message.fromJson(_d(await _a.post('/chats/$id/messages', {'type': type, 'text': text, 'media_id': mediaId, 'duration': duration, 'reply_to_id': ?replyTo})));
+  Future<Message> react(int id, int messageId, String? type) async => Message.fromJson(_d(await _a.put('/chats/$id/messages/$messageId/reaction', {'type': type})));
+  Future<Message> unsend(int id, int messageId) async => Message.fromJson(_d(await _a.delete('/chats/$id/messages/$messageId')));
   Future<void> read(int id) => _a.post('/chats/$id/read');
   Future<void> mute(int id, bool on) => _a.put('/chats/$id/mute', {'muted': on});
   Future<void> addPeople(int id, List<int> userIds) => _a.post('/chats/$id/people', {'user_ids': userIds});

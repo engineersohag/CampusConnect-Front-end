@@ -8,6 +8,7 @@ const loggedIn = [
   '/home', '/network', '/groups', '/alerts', '/post/1', '/create', '/video-upload', '/video/1', '/story/2', '/story/new', '/search', '/alumni', //
   '/profile/2', '/profile/4', '/me', '/me/edit', '/group/new', '/group/1', '/group/1/manage', '/group/4', '/communities', '/community/new', '/community/1',
   '/chats', '/chat/new', '/chat/1', '/chat/2', '/chat/1/info', '/chat/2/info', '/menu', '/saved', '/settings', '/help', '/badges', '/semester/5', '/nothing-here',
+  '/videos', '/events', '/blocked', '/post/11', '/profile/5', '/profile/5/photos', '/group/3', '/group/3/manage', '/community/3',
 ];
 const alumni = ['/me', '/alumni/welcome', '/alumni/verify', '/alumni/verified', '/alumni/up', '/badges'];
 const teacher = ['/home', '/me', '/group/1/manage', '/badges'];

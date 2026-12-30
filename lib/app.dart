@@ -14,6 +14,7 @@ import 'features/badges/badge_screens.dart';
 import 'features/chat/chat_list.dart';
 import 'features/chat/chat_room.dart';
 import 'features/feed/create_post.dart';
+import 'features/feed/event_parts.dart';
 import 'features/feed/home_screen.dart';
 import 'features/feed/post_screen.dart';
 import 'features/feed/story_screens.dart';
@@ -208,11 +209,14 @@ GoRouter buildRouter(Session session, String initial) {
       page('/create', (s) => CreatePostScreen(args: s.extra as CreateArgs? ?? const CreateArgs())),
       page('/video-upload', (s) => VideoUploadScreen(args: s.extra as CreateArgs? ?? const CreateArgs())),
       page('/video/:id', (s) => VideoScreen(id(s))),
+      page('/videos', (_) => const VideosScreen()),
+      page('/events', (_) => const EventsScreen()),
       page('/story/new', (_) => const CreateStoryScreen()),
       page('/story/:id', (s) => StoryScreen(id(s))),
       page('/search', (_) => const SearchScreen()),
       page('/alumni', (_) => const DirectoryScreen()),
       page('/profile/:id', (s) => ProfileScreen(id(s))),
+      page('/profile/:id/photos', (s) => PhotosScreen(id(s))),
       page('/me', (_) => const MyProfileScreen()),
       page('/me/edit', (_) => const EditProfileScreen()),
       page('/group/new', (_) => const CreateGroupScreen()),
@@ -228,6 +232,7 @@ GoRouter buildRouter(Session session, String initial) {
       page('/menu', (_) => const MenuScreen()),
       page('/saved', (_) => const SavedScreen()),
       page('/settings', (_) => const SettingsScreen()),
+      page('/blocked', (_) => const BlockedScreen()),
       page('/help', (_) => const HelpScreen()),
     ],
   );

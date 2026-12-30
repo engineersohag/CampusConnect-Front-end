@@ -17,6 +17,15 @@ void showReactions(BuildContext context, int postId) => showSheet<void>(
       }),
     );
 
+/// Who comes to an event. A tick marks the ones who are going, a star the interested ones.
+void showGuests(BuildContext context, int postId) => showSheet<void>(
+      context,
+      (c) => _People('Guests'.tr, 'Nobody has answered yet'.tr, (cursor) async {
+        final p = await context.repos.posts.eventAnswers(postId, cursor: cursor);
+        return Page([for (final (u, answer) in p.items) (u, answer == 'going' ? LucideIcons.check : LucideIcons.star, answer == 'going' ? C.tealFill : C.brownFill)], p.next, p.total);
+      }),
+    );
+
 /// Who opened my story. A heart marks the ones who liked it.
 Future<void> showViewers(BuildContext context, int storyId) => showSheet<void>(
       context,

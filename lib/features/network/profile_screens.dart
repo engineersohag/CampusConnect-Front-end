@@ -100,6 +100,16 @@ class ProfileScreen extends StatelessWidget {
               context.toast((u.muted ? '{0} is not muted now' : '{0} is muted').trf([u.name]));
             }
           }, sub: 'They will not know'.tr, arrow: false),
+          MenuLine(LucideIcons.ban, 'Block {0}'.trf([u.name]), () async {
+            Navigator.pop(c);
+            if (!await confirm(context, title: 'Block {0}?'.trf([u.name]), body: 'You will not see each other or send messages. Your connection ends. They are not told.'.tr, yes: 'Block'.tr) || !context.mounted) return;
+            final people = context.repos.people, bus = context.bus;
+            if (!await context.attempt(() => context.posts.removeAuthor(id, () => people.block(id, true)))) return;
+            bus..bump('network')..bump('stories')..bump('posts');
+            if (!context.mounted) return;
+            context.toast('{0} is blocked'.trf([u.name]));
+            context.back();
+          }, sub: 'You can undo this in Settings'.tr, color: C.red, arrow: false),
           MenuLine(LucideIcons.flag, 'Report this account'.tr, () {
             Navigator.pop(c);
             showReport(context, (why) => context.repos.people.report(id, why));
@@ -131,6 +141,7 @@ class ProfileScreen extends StatelessWidget {
                 if (u.about.isNotEmpty) ...[Section(title: 'About'.tr, children: [Padding(padding: const EdgeInsets.only(top: 6), child: Text(u.about))]), gap8],
                 ..._workAndSchool(u),
                 if (u.skills.isNotEmpty) ...[_skills(u), gap8],
+                _PhotoStrip(id),
               ],
             ),
           )),
@@ -235,19 +246,75 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   if (me.skills.isNotEmpty) _skills(me),
                 ],
                 if (_tab == 'media')
-                  Loader<Page<Post>>(
-                    load: () => context.repos.posts.list('/users/${me.id}/posts'),
-                    builder: (context, p, _) {
-                      final urls = [for (final x in p.items) for (final m in x.media) if (!m.isVideo) m.url];
-                      return urls.isEmpty
-                          ? EmptyState(LucideIcons.image, 'No photos yet'.tr)
-                          : GridView.count(shrinkWrap: true, padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 3, mainAxisSpacing: 3, crossAxisSpacing: 3, children: [for (final (i, u) in urls.indexed) InkWell(onTap: () => openPhotos(context, urls, i), child: AppImage(u, label: 'Photo'.tr))]);
-                    },
-                  ),
+                  PhotoGrid(me.id),
               ])),
       ),
     );
   }
+}
+
+/// Photos of a member in rows of three, with a button for older ones.
+class PhotoGrid extends StatefulWidget {
+  const PhotoGrid(this.userId, {super.key});
+  final int userId;
+  @override
+  State<PhotoGrid> createState() => _PhotoGridState();
+}
+
+class _PhotoGridState extends State<PhotoGrid> {
+  final _more = <Media>[];
+  String? _next;
+  bool _asked = false;
+
+  @override
+  Widget build(BuildContext context) => Loader<Page<Media>>(
+        load: () => context.repos.people.photos(widget.userId),
+        builder: (context, p, _) {
+          final urls = [for (final m in [...p.items, ..._more]) m.url], next = _asked ? _next : p.next;
+          return urls.isEmpty
+              ? EmptyState(LucideIcons.image, 'No photos yet'.tr)
+              : Column(children: [
+                  _grid(context, urls, urls.length),
+                  if (next != null)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: AsyncButton('See more'.tr, () async {
+                        final x = await context.repos.people.photos(widget.userId, cursor: next);
+                        if (mounted) setState(() { _more.addAll(x.items); _next = x.next; _asked = true; });
+                      }, kind: Btn.quiet, small: true),
+                    ),
+                ]);
+        },
+      );
+}
+
+Widget _grid(BuildContext context, List<String> urls, int show) => GridView.count(shrinkWrap: true, padding: EdgeInsets.zero, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 3, mainAxisSpacing: 3, crossAxisSpacing: 3, children: [for (final (i, u) in urls.take(show).indexed) InkWell(onTap: () => openPhotos(context, urls, i), child: AppImage(u, label: 'Photo'.tr))]);
+
+/// The newest photos on the profile of another member. Nothing when there are none.
+class _PhotoStrip extends StatelessWidget {
+  const _PhotoStrip(this.id);
+  final int id;
+  @override
+  Widget build(BuildContext context) => Loader<Page<Media>>(
+        load: () => context.repos.people.photos(id),
+        waiting: const SizedBox(),
+        builder: (context, p, _) => p.items.isEmpty
+            ? const SizedBox()
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Section(title: 'Photos'.tr, trailing: p.items.length > 3 ? LinkText('See all'.tr, () => context.push('/profile/$id/photos')) : null, children: [
+                  const SizedBox(height: 10),
+                  ClipRRect(borderRadius: BorderRadius.circular(8), child: _grid(context, [for (final m in p.items) m.url], 3)),
+                ]),
+              ),
+      );
+}
+
+class PhotosScreen extends StatelessWidget {
+  const PhotosScreen(this.id, {super.key});
+  final int id;
+  @override
+  Widget build(BuildContext context) => Scaffold(backgroundColor: C.grey, appBar: TopBar('Photos'.tr), body: SingleChildScrollView(child: PhotoGrid(id)));
 }
 
 class EditProfileScreen extends StatefulWidget {

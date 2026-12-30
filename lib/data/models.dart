@@ -145,7 +145,25 @@ class Post {
   /// True until a group admin approves the post.
   bool get waiting => j['status'] == 'waiting';
   bool get edited => j['edited'] == true;
+
+  /// True when I run the group or community of this post: I may pin it or delete it.
+  bool get canManage => j['can_manage'] == true;
+  late final EventInfo? event = j['event'] == null ? null : EventInfo(_map(j['event'])!);
   Post copy(Json change) => Post({...j, ...change});
+}
+
+/// When and where, and who comes.
+class EventInfo {
+  EventInfo(this.j);
+  final Json j;
+  late final DateTime? at = _dateOrNull(j['at']);
+  String get place => j['place'] ?? '';
+  int get going => j['going_count'] ?? 0;
+  int get interested => j['interested_count'] ?? 0;
+
+  /// going, interested or null
+  String? get mine => j['my_answer'];
+  bool get over => at != null && at!.add(const Duration(hours: 6)).isBefore(DateTime.now());
 }
 
 class Comment {
@@ -159,6 +177,7 @@ class Comment {
   late final DateTime at = _date(j['created_at']);
   bool get liked => j['liked'] == true;
   int get likes => j['likes_count'] ?? 0;
+  bool get edited => j['edited'] == true;
   Comment copy(Json change) => Comment({...j, ...change});
 }
 
@@ -265,6 +284,9 @@ class Community {
 
   /// Teachers and the people who run the community.
   bool get canNotice => j['can_notice'] == true;
+
+  /// I am its owner or a moderator.
+  bool get manages => j['can_manage'] == true;
 }
 
 class Chat {
@@ -301,6 +323,33 @@ class Message {
   int get seconds => j['duration'] ?? 0;
   late final DateTime at = _date(j['created_at']);
   bool get seen => j['seen'] == true;
+
+  /// The sender took it back. Its place in the chat stays.
+  bool get unsent => j['unsent'] == true;
+
+  /// A few words of the message this one answers.
+  late final Quote? replyTo = j['reply_to'] == null ? null : Quote(_map(j['reply_to'])!);
+
+  /// (type, how many), the most used first.
+  late final List<(String, int)> reactions = listOf(j['reactions'], (r) => (r['type'] as String, r['count'] as int? ?? 1));
+  String? get myReaction => j['my_reaction'];
+}
+
+class Quote {
+  Quote(this.j);
+  final Json j;
+  int get id => j['id'];
+  String get type => j['type'] ?? 'text';
+  String get text => j['text'] ?? '';
+  String get name => j['name'] ?? '';
+}
+
+/// What one look at a chat brings: new messages, and older ones that changed since the last look.
+class ChatNews {
+  ChatNews(this.messages, this.changed, this.seenId, this.now);
+  final List<Message> messages, changed;
+  final int seenId;
+  final int? now;
 }
 
 class AppNotice {

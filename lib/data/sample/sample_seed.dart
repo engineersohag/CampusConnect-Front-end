@@ -82,7 +82,7 @@ List<Json> seedPosts() => [
       {'id': 8, 'by': 10, 'text': 'Reunion 2026 er registration cholche. Batch er shobaike niye chole ashen.', 'created_at': minsAgo(4 * _d), 'media': [_photo('reunion')], 'base': 420, 'base_comments': 77, 'group': 4},
       {'id': 9, 'by': 15, 'text': 'Kindly bring your registration card to the exam section before 12 January.', 'title': 'Semester final form fill-up', 'kind': 'notice', 'created_at': minsAgo(5 * _h), 'media': [], 'base': 18, 'base_comments': 2, 'community': 1, 'category': 'notice', 'only_group': true},
       {'id': 10, 'by': 5, 'text': 'Data structure er tree chapter ta keu bujhiye dite parben? Kal quiz.', 'created_at': minsAgo(4 * _h), 'media': [], 'base': 23, 'base_comments': 17, 'community': 1, 'category': 'help'},
-      {'id': 11, 'by': 10, 'text': 'Friday, 6 February, 10 AM. Institute field.', 'title': 'Alumni reunion 2026', 'kind': 'event', 'created_at': minsAgo(2 * _d), 'media': [], 'base': 150, 'base_comments': 12, 'community': 1, 'category': 'event', 'only_group': true},
+      {'id': 11, 'by': 10, 'text': 'Bring your family. Registration at the gate from 9 AM.', 'title': 'Alumni reunion 2026', 'kind': 'event', 'event_at': DateTime.now().add(const Duration(days: 38)).toUtc().toIso8601String(), 'event_place': 'Institute field', 'base_going': 64, 'base_interested': 120, 'created_at': minsAgo(2 * _d), 'media': [], 'base': 150, 'base_comments': 12, 'community': 1, 'category': 'event', 'only_group': true},
       {'id': 12, 'by': 2, 'text': 'CV te project er chobi ar tomar kaj ta ki chilo, eta ek line e likhba. Onek help kore.', 'created_at': minsAgo(6 * _d), 'media': [], 'base': 233, 'base_comments': 19},
       {'id': 13, 'by': 6, 'text': 'Power supply board ta first try tei kaj koreche.', 'created_at': minsAgo(5 * _d), 'media': [_photo('lab')], 'base': 66, 'base_comments': 8},
       {'id': 14, 'by': 4, 'text': 'Reading a wiring diagram, step by step.', 'created_at': minsAgo(8 * _d), 'media': [_video(2)], 'base': 142, 'base_comments': 16},
@@ -130,9 +130,9 @@ const seedFiles = {
 };
 
 List<Json> seedCommunities() => [
-      {'id': 1, 'name': 'Dhaka Polytechnic Institute', 'about': 'Students, teachers and alumni of the institute.', 'cover_url': pic('campus'), 'members_count': 1640, 'official': true, 'joined': <int>{1, 2, 3, 4}},
+      {'id': 1, 'name': 'Dhaka Polytechnic Institute', 'about': 'Students, teachers and alumni of the institute.', 'cover_url': pic('campus'), 'members_count': 1640, 'official': true, 'owner': 4, 'joined': <int>{1, 2, 3, 4}},
       {'id': 2, 'name': 'Computer Technology BD', 'about': '', 'cover_url': pic('circuit'), 'members_count': 964, 'official': true, 'joined': <int>{1}},
-      {'id': 3, 'name': 'Polytechnic alumni, Dhaka city', 'about': '', 'cover_url': pic('reunion'), 'members_count': 418, 'official': false, 'joined': <int>{1, 2, 3}},
+      {'id': 3, 'name': 'Polytechnic alumni, Dhaka city', 'about': '', 'cover_url': pic('reunion'), 'members_count': 418, 'official': false, 'owner': 1, 'joined': <int>{1, 2, 3}},
       {'id': 4, 'name': 'Women in engineering', 'about': '', 'cover_url': pic('solar'), 'members_count': 702, 'official': false, 'joined': <int>{2}},
       {'id': 5, 'name': 'Civil Technology BD', 'about': '', 'cover_url': pic('campus'), 'members_count': 811, 'official': true, 'joined': <int>{3}},
       {'id': 6, 'name': 'Job preparation', 'about': '', 'cover_url': pic('lab'), 'members_count': 1305, 'official': false, 'joined': <int>{}},

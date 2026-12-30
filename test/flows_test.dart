@@ -375,4 +375,149 @@ void main() {
     expect(find.text('Your campus stays with you'), findsOneWidget);
     await closeApp(t);
   });
+
+  testWidgets('who runs a group or community can change its cover, others cannot', (t) async {
+    final app = await openApp(t, user: 1, at: '/group/3');
+    expect(find.text('Edit cover'), findsOneWidget);
+    await tap(t, find.text('Edit cover'));
+    await tap(t, find.text('Remove photo'));
+    expect((await app.session.repos.groups.one(3)).cover, isNull);
+    expect(find.text('Add cover'), findsOneWidget);
+    await closeApp(t);
+    await openApp(t, user: 1, at: '/group/2');
+    expect(find.text('Edit cover'), findsNothing);
+    await closeApp(t);
+    await openApp(t, user: 1, at: '/community/3');
+    expect(find.text('Edit cover'), findsOneWidget);
+    await closeApp(t);
+    await openApp(t, user: 1, at: '/community/1');
+    expect(find.text('Edit cover'), findsNothing);
+    await closeApp(t);
+  });
+
+  testWidgets('a group admin gives a role and removes a member', (t) async {
+    final app = await openApp(t, user: 1, at: '/group/3');
+    await tap(t, find.text('Members'));
+    await tap(t, find.byTooltip('More options'));
+    await tap(t, find.text('Make moderator'));
+    expect((await app.session.repos.groups.members(3)).where((m) => m.role == 'moderator').length, 1);
+    expect(find.text('Moderator'), findsOneWidget);
+    await tap(t, find.byTooltip('More options').last);
+    await tap(t, find.text('Remove from group'));
+    await tap(t, find.widgetWithText(SButton, 'Remove from group'));
+    expect((await app.session.repos.groups.members(3)).length, 2);
+    await closeApp(t);
+  });
+
+  testWidgets('an event shows its time and takes my answer', (t) async {
+    final app = await openApp(t, user: 1, at: '/events');
+    expect(find.text('Alumni reunion 2026'), findsOneWidget);
+    expect(find.text('64 going, 120 interested'), findsOneWidget);
+    await tap(t, find.text('Going'));
+    expect(find.text('65 going, 120 interested'), findsOneWidget);
+    await tap(t, find.text('Interested'));
+    expect(find.text('64 going, 121 interested'), findsOneWidget);
+    expect((await app.session.repos.posts.one(11)).event!.mine, 'interested');
+    await closeApp(t);
+  });
+
+  testWidgets('an event in a group needs a day and time', (t) async {
+    final app = await openApp(t, user: 1, at: '/group/3');
+    await tap(t, find.text('Write something in Smart irrigation team'));
+    await tap(t, find.text('Event'));
+    await t.enterText(find.widgetWithText(TextField, 'For example: Batch reunion'), 'Field visit');
+    await t.enterText(find.widgetWithText(TextField, 'What do you want to share?'), 'Bring boots');
+    await tap(t, find.widgetWithText(SButton, 'Post'));
+    expect(find.text('Choose the day and time'), findsWidgets);
+    await tap(t, find.text('Choose the day and time'));
+    await tap(t, find.text('OK'));
+    await tap(t, find.text('OK'));
+    await tap(t, find.widgetWithText(SButton, 'Post'));
+    final p = (await app.session.repos.posts.list('/groups/3/posts')).items.first;
+    expect(p.title, 'Field visit');
+    expect(p.event!.at!.isAfter(DateTime.now()), isTrue);
+    await closeApp(t);
+  });
+
+  testWidgets('a pinned post moves to the top of my group', (t) async {
+    final app = await openApp(t, user: 1, at: '/group/3');
+    final a = await app.session.repos.posts.create({'text': 'Old plan', 'group_id': 3});
+    await app.session.repos.posts.create({'text': 'New plan', 'group_id': 3});
+    await app.session.repos.posts.pin(a.id, true);
+    expect((await app.session.repos.posts.list('/groups/3/posts')).items.first.text, 'Old plan');
+    await closeApp(t);
+  });
+
+  testWidgets('blocking hides a member until I unblock them', (t) async {
+    final app = await openApp(t, user: 1, at: '/profile/5');
+    await tap(t, find.byTooltip('More options'));
+    await tap(t, find.textContaining('Block '));
+    await tap(t, find.widgetWithText(SButton, 'Block'));
+    expect((await app.session.repos.posts.list('/feed')).items.where((p) => p.author.id == 5), isEmpty);
+    await closeApp(t);
+    final again = await openApp(t, user: 1, at: '/blocked');
+    expect(find.text('You have not blocked anyone'), findsOneWidget);
+    await again.session.repos.people.block(5, true);
+    await closeApp(t);
+  });
+
+  testWidgets('answer, react to and take back a chat message', (t) async {
+    final app = await openApp(t, user: 1, at: '/chat/1');
+    final chats = app.session.repos.chats;
+    await t.enterText(find.byType(EditableText), 'Amar CV');
+    await tap(t, find.byTooltip('Send'));
+    await t.longPress(find.text('Amar CV'));
+    await settle(t);
+    await tap(t, find.text('Reply'));
+    expect(find.text('Replying to yourself'), findsOneWidget);
+    await t.enterText(find.byType(EditableText), 'Eta dekhen');
+    await tap(t, find.byTooltip('Send'));
+    expect(find.text('Replying to yourself'), findsNothing);
+    var l = (await chats.messages(1)).$1;
+    expect(l.last.replyTo!.text, 'Amar CV');
+    await t.longPress(find.text('Eta dekhen'));
+    await settle(t);
+    await tap(t, find.text('Love'));
+    expect((await chats.messages(1)).$1.last.myReaction, 'love');
+    await t.longPress(find.text('Eta dekhen'));
+    await settle(t);
+    await tap(t, find.text('Take back message'));
+    await tap(t, find.widgetWithText(SButton, 'Take back message'));
+    expect(find.text('Eta dekhen'), findsNothing);
+    expect(find.text('This message was taken back'), findsOneWidget);
+    expect((await chats.messages(1)).$1.last.unsent, isTrue);
+    await closeApp(t);
+  });
+
+  testWidgets('a message the other person takes back disappears by itself', (t) async {
+    final app = await openApp(t, user: 1, at: '/chat/1');
+    final chats = app.session.repos.chats, me = app.session.repos.api.token;
+    app.session.repos.api.token = 'sample-2';
+    final m = await chats.send(1, text: 'Bhul message');
+    app.session.repos.api.token = me;
+    await t.pump(const Duration(seconds: 5));
+    await settle(t);
+    expect(find.text('Bhul message'), findsOneWidget);
+    app.session.repos.api.token = 'sample-2';
+    await chats.unsend(1, m.id);
+    app.session.repos.api.token = me;
+    await t.pump(const Duration(seconds: 5));
+    await settle(t);
+    expect(find.text('Bhul message'), findsNothing);
+    await closeApp(t);
+  });
+
+  testWidgets('I can change my own comment', (t) async {
+    final app = await openApp(t, user: 1, at: '/post/6');
+    await t.enterText(find.widgetWithText(TextField, 'Write a comment'), 'Ami jabo');
+    await tap(t, find.byTooltip('Send comment'));
+    await t.longPress(find.text('Ami jabo'));
+    await settle(t);
+    await tap(t, find.text('Edit comment'));
+    await t.enterText(find.byType(EditableText).last, 'Ami ashbo');
+    await tap(t, find.widgetWithText(SButton, 'Save'));
+    expect(find.text('Ami ashbo'), findsOneWidget);
+    expect((await app.session.repos.posts.comments(6)).items.last.edited, isTrue);
+    await closeApp(t);
+  });
 }

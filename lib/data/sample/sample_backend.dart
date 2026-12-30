@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart' show XFile;
 import '../../core/config.dart';
+import '../../core/l10n.dart';
 import '../api_client.dart';
 import '../models.dart';
 import 'sample_seed.dart';
@@ -30,6 +31,8 @@ class SampleBackend implements Transport {
   final _hidden = <int, Set<int>>{};
   final _muted = <int, Set<int>>{};
   final _follows = <int, Set<int>>{};
+  final _blocks = <(int, int)>{};
+  bool _blocked(int a, int b) => _blocks.contains((a, b)) || _blocks.contains((b, a));
   int _id = 1000;
   int get _next => ++_id;
   String get _now => DateTime.now().toUtc().toIso8601String();
@@ -97,18 +100,32 @@ class SampleBackend implements Transport {
       case 'GET posts/#': return _ok(_post(_find(posts, n(1))));
       case 'DELETE posts/#':
         final x = _find(posts, n(1));
-        if (x['by'] != uid) _fail(403, 'You can only delete your own post.');
+        if (x['by'] != uid && !_runs(x)) _fail(403, 'You can only delete your own post.');
         posts.remove(x);
         return {};
       case 'PATCH posts/#':
         final x = _find(posts, n(1));
         if (x['by'] != uid) _fail(404, 'This is no longer available.');
         if ('${b['text'] ?? ''}'.trim().isEmpty && (x['media'] as List).isEmpty && x['poll'] == null && x['shared'] == null) _fail(422, 'Write something or add a photo first.');
-        x.addAll({'text': b['text'], 'title': b['title'] ?? x['title'], 'edited': true});
+        x.addAll({'text': b['text'], 'title': b['title'] ?? x['title'], 'event_at': b['event_at'] ?? x['event_at'], 'event_place': b['event_place'] ?? x['event_place'], 'edited': true});
         return _ok(_post(x));
       case 'GET posts/#/reactions':
         final r = (_find(posts, n(1))['react'] as Map?) ?? {};
         return _ok([for (final e in r.entries) {'user': _user(_find(users, e.key)), 'type': e.value}], {'next_cursor': null, 'total': r.length});
+      case 'PUT posts/#/pin': final x = _find(posts, n(1)); if (!_runs(x)) _fail(403, 'Only the people who run this place can pin a post.'); x['pinned'] = b['pinned']; return _ok(_post(x));
+      case 'PUT posts/#/event-answer': final a = (_find(posts, n(1))['answers'] ??= <int, String>{}) as Map; b['answer'] == null ? a.remove(uid) : a[uid] = b['answer']; return _ok(_post(_find(posts, n(1))));
+      case 'GET posts/#/event-answers':
+        final a = (_find(posts, n(1))['answers'] as Map?) ?? {};
+        return _ok([for (final t in ['going', 'interested']) for (final e in a.entries) if (e.value == t) {'user': _user(_find(users, e.key)), 'answer': t}], {'next_cursor': null, 'total': a.length});
+      case 'GET videos': return _paged(_visible().where((x) => _isVideo(x)).toList(), q, _post);
+      case 'GET events':
+        final from = DateTime.now().toUtc().subtract(const Duration(hours: 6)).toIso8601String();
+        return _paged(_visible().where((x) => x['kind'] == 'event' && '${x['event_at'] ?? ''}'.compareTo(from) > 0).toList()..sort((a, b) => '${a['event_at']}'.compareTo('${b['event_at']}')), q, _post);
+      case 'PATCH comments/#':
+        final c = _find(comments, n(1));
+        if (c['by'] != uid) _fail(404, 'This is no longer available.');
+        c.addAll({'text': b['text'], 'edited': true});
+        return _ok(_comment(c));
       case 'DELETE comments/#':
         final c = _find(comments, n(1));
         if (c['by'] != uid && _find(posts, c['post'])['by'] != uid) _fail(403, 'You can only delete your own comment.');
@@ -130,7 +147,7 @@ class SampleBackend implements Transport {
         votes[uid] = b['option_id'];
         return _ok(_post(x));
       case 'GET posts/#/comments':
-        final all = comments.where((c) => c['post'] == n(1)).toList();
+        final all = comments.where((c) => c['post'] == n(1) && !_blocked(uid, c['by'])).toList();
         final roots = all.where((c) => c['parent_id'] == null);
         return _ok([for (final r in roots) ...[_comment(r), for (final c in all) if (c['parent_id'] == r['id']) _comment(c)]], {'next_cursor': null});
       case 'POST posts/#/comments':
@@ -164,13 +181,14 @@ class SampleBackend implements Transport {
       // ---- people
       case 'GET users/#':
         final u = _find(users, n(1));
+        if (_blocked(uid, n(1))) _fail(404, 'This member is not here any more.');
         final mid = users.where((m) => m['id'] != uid && m != u && _link(uid, m['id']) == 'connected' && _link(m['id'], u['id']) == 'connected').take(1);
         return _ok({..._user(u), 'connection_path': u['id'] == uid ? [] : [for (final m in mid) _user(m)]});
       case 'GET connections': return _paged(users.where((u) => u['id'] != uid && _link(uid, u['id']) == q['status']).toList(), q, _user);
-      case 'GET suggestions': return _paged(users.where((u) => u['id'] != uid && const ['none', 'sent'].contains(_link(uid, u['id'])) && u['institute'] == _me['institute']).toList(), q, _user);
+      case 'GET suggestions': return _paged(users.where((u) => u['id'] != uid && !_blocked(uid, u['id']) && const ['none', 'sent'].contains(_link(uid, u['id'])) && u['institute'] == _me['institute']).toList(), q, _user);
       case 'GET alumni':
         final t = '${q['q'] ?? ''}'.toLowerCase();
-        final l = users.where((u) => u['role'] == 'alumni' && u['id'] != uid && (q['technology'] == null || u['technology'] == q['technology']) && (q['passing_year'] == null || u['passing_year'] == q['passing_year']) && (q['my_institute'] == null || u['institute'] == _me['institute']) && '${u['name']} ${u['company']} ${u['city']} ${u['job_title']}'.toLowerCase().contains(t)).toList();
+        final l = users.where((u) => u['role'] == 'alumni' && !_blocked(uid, u['id']) && u['id'] != uid && (q['technology'] == null || u['technology'] == q['technology']) && (q['passing_year'] == null || u['passing_year'] == q['passing_year']) && (q['my_institute'] == null || u['institute'] == _me['institute']) && '${u['name']} ${u['company']} ${u['city']} ${u['job_title']}'.toLowerCase().contains(t)).toList();
         return _paged(l, q, _user);
       case 'PUT users/#/connection':
         final o = n(1);
@@ -182,11 +200,16 @@ class SampleBackend implements Transport {
         return _ok({'connection': _link(uid, o)});
       case 'PUT users/#/follow': final s = _follows.putIfAbsent(uid, () => {}); b['following'] == true ? s.add(n(1)) : s.remove(n(1)); return {};
       case 'PUT users/#/mute': final s = _muted.putIfAbsent(uid, () => {}); b['muted'] == true ? s.add(n(1)) : s.remove(n(1)); return {};
+      case 'PUT users/#/block':
+        if (b['blocked'] == true) { _blocks.add((uid, n(1))); _conn..remove('$uid-${n(1)}')..remove('${n(1)}-$uid'); } else { _blocks.remove((uid, n(1))); }
+        return {};
+      case 'GET me/blocked': return _ok([for (final u in users) if (_blocks.contains((uid, u['id']))) _user(u)]);
+      case 'GET users/#/photos': return _paged([for (final x in _visible()) if (x['by'] == n(1) && x['group'] == null && x['community'] == null) for (final m in x['media'] as List) if (m['type'] != 'video') {'id': 0, 'post_id': x['id'], ...m as Map}], q, (m) => m);
       case 'GET search':
         final t = '${q['q'] ?? ''}'.toLowerCase().trim();
         bool has(Iterable<dynamic> v) => t.split(' ').every((w) => v.join(' ').toLowerCase().contains(w));
         return _ok({
-          'people': [for (final u in users) if (u['id'] != uid && has([u['name'], u['technology'], u['passing_year'] ?? '', u['company'], u['city']])) _user(u)],
+          'people': [for (final u in users) if (u['id'] != uid && !_blocked(uid, u['id']) && has([u['name'], u['technology'], u['passing_year'] ?? '', u['company'], u['city']])) _user(u)],
           'groups': [for (final g in groups) if (g['privacy'] != 'hidden' && has([g['name'], g['about']])) _group(g)],
           'videos': [for (final v in videos) if (has([v['title'], v['description']])) _video(v)],
           'posts': [for (final x in _visible()) if (has([x['text'], x['title'] ?? '', _find(users, x['by'])['name']])) _post(x)],
@@ -202,13 +225,15 @@ class SampleBackend implements Transport {
         groups.insert(0, g);
         return _ok(_group(g));
       case 'GET groups/#': return _ok(_group(_find(groups, n(1))));
-      case 'PATCH groups/#': final g = _find(groups, n(1)); for (final k in ['name', 'about', 'approve_posts', 'teachers_only']) { if (b.containsKey(k)) g[k] = b[k]; } return _ok(_group(g));
+      case 'PATCH groups/#': final g = _find(groups, n(1)); if (b.containsKey('cover_id')) g['cover_url'] = _media[b['cover_id']]?['url']; for (final k in ['name', 'about', 'approve_posts', 'teachers_only']) { if (b.containsKey(k)) g[k] = b[k]; } return _ok(_group(g));
       case 'POST groups/#/join':
         final g = _find(groups, n(1));
         if (g['privacy'] == 'public') { (g['roles'] as Map)[uid] = 'member'; g['members_count']++; } else { (g['asked'] as Set).contains(uid) ? (g['asked'] as Set).remove(uid) : (g['asked'] as Set).add(uid); }
         return _ok(_group(g));
       case 'POST groups/#/leave': final g = _find(groups, n(1)); if ((g['roles'] as Map).remove(uid) != null) g['members_count']--; return {};
       case 'GET groups/#/members': final g = _find(groups, n(1)); final r = g['roles'] as Map; const o = ['admin', 'moderator', 'member']; final ids = r.keys.toList()..sort((a, b) => o.indexOf(r[a]) - o.indexOf(r[b])); return _ok([for (final i in ids) {'user': _user(_find(users, i)), 'role': r[i]}]);
+      case 'PUT groups/#/members/#': (_find(groups, n(1))['roles'] as Map)[n(3)] = b['role']; return {};
+      case 'DELETE groups/#/members/#': final g = _find(groups, n(1)); if ((g['roles'] as Map).remove(n(3)) != null) g['members_count']--; return {};
       case 'GET groups/#/requests': return _ok([for (final i in _find(groups, n(1))['asked'] as Set) _user(_find(users, i))]);
       case 'PUT groups/#/requests/#': final g = _find(groups, n(1)); (g['asked'] as Set).remove(n(3)); if (b['approve'] == true) { (g['roles'] as Map)[n(3)] = 'member'; g['members_count']++; } return {};
       case 'GET groups/#/waiting': return _ok([for (final x in posts) if (x['group'] == n(1) && x['waiting'] == true) _post(x)]);
@@ -217,8 +242,9 @@ class SampleBackend implements Transport {
       case 'GET groups/#/files': return _ok(seedFiles[n(1)] ?? []);
       // ---- communities
       case 'GET communities': return _ok([for (final c in communities) if ((c['joined'] as Set).contains(uid) == (q['scope'] == 'joined')) _community(c)]);
-      case 'POST communities': final c = {'id': _next, 'name': b['name'], 'about': b['about'], 'topic': b['topic'], 'cover_url': null, 'members_count': 1, 'official': false, 'status': 'pending', 'joined': {uid}}; communities.insert(0, c); return _ok(_community(c));
+      case 'POST communities': final c = {'id': _next, 'name': b['name'], 'about': b['about'], 'topic': b['topic'], 'cover_url': null, 'members_count': 1, 'official': false, 'status': 'pending', 'owner': uid, 'joined': {uid}}; communities.insert(0, c); return _ok(_community(c));
       case 'GET communities/#': return _ok(_community(_find(communities, n(1))));
+      case 'PATCH communities/#': final c = _find(communities, n(1)); if (b.containsKey('cover_id')) c['cover_url'] = _media[b['cover_id']]?['url']; if (b.containsKey('about')) c['about'] = b['about']; return _ok(_community(c));
       case 'PUT communities/#/membership': final c = _find(communities, n(1)), s = c['joined'] as Set; if (b['joined'] == true ? s.add(uid) : s.remove(uid)) c['members_count'] += b['joined'] == true ? 1 : -1; return _ok(_community(c));
       // ---- chats
       case 'GET chats': return _ok([for (final c in _myChats()..sort((a, b) => _lastAt(b).compareTo(_lastAt(a)))) if ((c['messages'] as List).isNotEmpty || c['type'] == 'group') _chat(c)]);
@@ -229,10 +255,22 @@ class SampleBackend implements Transport {
         chats.add(c);
         return _ok(_chat(c));
       case 'GET chats/#': return _ok(_chat(_find(chats, n(1))));
-      case 'GET chats/#/messages': final after = q['after_id'] as int?; return _ok([if (q['before_id'] == null) for (final m in _find(chats, n(1))['messages'] as List) if (after == null || (m['id'] as int) > after || ((m['id'] as int) == after)) if (m['id'] != after) _message(m)], {'seen_id': (_find(chats, n(1))['messages'] as List).where((m) => m['by'] == uid && m['seen'] == true).fold<int>(0, (a, m) => max(a, m['id'] as int))});
+      case 'GET chats/#/messages': final after = q['after_id'] as int?; return _ok([if (q['before_id'] == null) for (final m in _find(chats, n(1))['messages'] as List) if (after == null || (m['id'] as int) > after || ((m['id'] as int) == after)) if (m['id'] != after) _message(m)], {'seen_id': (_find(chats, n(1))['messages'] as List).where((m) => m['by'] == uid && m['seen'] == true).fold<int>(0, (a, m) => max(a, m['id'] as int)), 'now': _secs, if (after != null && q['since'] != null) 'changed': [for (final m in _find(chats, n(1))['messages'] as List) if ((m['changed'] as int? ?? 0) >= (q['since'] as int) - 2 && (m['id'] as int) <= after) _message(m)]});
       case 'POST chats/#/messages':
-        final c = _find(chats, n(1)), m = _addMessage(c, b);
+        final c = _find(chats, n(1));
+        if (c['type'] == 'direct' && (c['members'] as List).any((i) => i != uid && _blocked(uid, i))) _fail(403, 'You blocked this person. Unblock them in Settings to send a message.');
+        final m = _addMessage(c, b);
         if (autoReply && c['type'] == 'direct') _replyLater(c, uid);
+        return _ok(_message(m));
+      case 'PUT chats/#/messages/#/reaction':
+        final m = _chatMessage(n(1), n(3)), r = (m['react'] ??= <int, String>{}) as Map;
+        b['type'] == null ? r.remove(uid) : r[uid] = b['type'];
+        m['changed'] = _secs;
+        return _ok(_message(m));
+      case 'DELETE chats/#/messages/#':
+        final m = _chatMessage(n(1), n(3));
+        if (m['by'] != uid) _fail(403, 'You can only take back your own message.');
+        m..addAll({'type': 'text', 'text': 'This message was taken back'.tr, 'media_url': null, 'thumb_url': null, 'video_id': null, 'reply': null, 'unsent': true, 'changed': _secs})..remove('react');
         return _ok(_message(m));
       case 'POST chats/#/read': ((_find(chats, n(1))['unread'] ??= <int, int>{}) as Map).remove(uid); return {};
       case 'PUT chats/#/mute': ((_find(chats, n(1))['muted'] ??= <int, bool>{}) as Map)[uid] = b['muted']; return {};
@@ -312,8 +350,11 @@ class SampleBackend implements Transport {
   }
 
   bool _isVideo(Json x) => (x['media'] as List).any((m) => m['type'] == 'video');
+  bool _runs(Json x) => x['group'] != null ? const ['admin', 'moderator'].contains(_role(_find(groups, x['group']))) : x['community'] != null && _find(communities, x['community'])['owner'] == _uid;
+  int get _secs => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  Json _chatMessage(int chat, int id) => (_find(chats, chat)['messages'] as List).cast<Json>().firstWhere((m) => m['id'] == id && m['unsent'] != true, orElse: () => _fail(404, 'This is no longer available.'));
   Iterable<Json> _visible() {
-    final l = posts.where((x) => x['waiting'] != true && !(_hidden[_uid]?.contains(x['id']) ?? false) && !(_muted[_uid]?.contains(x['by']) ?? false)).toList();
+    final l = posts.where((x) => x['waiting'] != true && !(_hidden[_uid]?.contains(x['id']) ?? false) && !(_muted[_uid]?.contains(x['by']) ?? false) && !_blocked(_uid, x['by'])).toList();
     return l..sort((a, b) => (b['created_at'] as String).compareTo(a['created_at']));
   }
 
@@ -328,7 +369,8 @@ class SampleBackend implements Transport {
       'shared_post': x['shared'] == null || !posts.any((s) => s['id'] == x['shared']) ? null : _post(_find(posts, x['shared'])),
       'my_reaction': react[_uid], 'reactions_count': (x['base'] ?? 0) + react.length, 'comments_count': (x['base_comments'] ?? 0) + comments.where((k) => k['post'] == x['id']).length,
       'saved': _saved[_uid]?.contains(x['id']) ?? false, 'pinned': x['pinned'] == true,
-      'status': x['waiting'] == true ? 'waiting' : 'live', 'category': x['category'], 'edited': x['edited'] == true,
+      'status': x['waiting'] == true ? 'waiting' : 'live', 'category': x['category'], 'edited': x['edited'] == true, 'can_manage': _runs(x),
+      'event': x['kind'] != 'event' ? null : {'at': x['event_at'], 'place': x['event_place'] ?? '', for (final t in ['going', 'interested']) '${t}_count': (x['base_$t'] ?? 0) + ((x['answers'] as Map?) ?? {}).values.where((v) => v == t).length, 'my_answer': (x['answers'] as Map?)?[_uid]},
     };
   }
 
@@ -342,7 +384,7 @@ class SampleBackend implements Transport {
     final poll = b['poll'] as Map?;
     final x = <String, dynamic>{
       'id': id, 'by': _uid, 'text': b['text'] ?? '', 'created_at': _now, 'media': media, 'audience': b['audience'], 'group': b['group_id'], 'community': b['community_id'], 'shared': b['shared_post_id'],
-      'kind': const ['notice', 'event'].contains(b['category']) ? b['category'] : 'normal', 'title': b['title'] ?? '', 'category': b['category'],
+      'kind': const ['notice', 'event'].contains(b['category']) ? b['category'] : 'normal', 'title': b['title'] ?? '', 'category': b['category'], 'event_at': b['event_at'], 'event_place': b['event_place'],
       if (b['group_id'] != null && _find(groups, b['group_id'])['approve_posts'] == true && !const ['admin', 'moderator'].contains(_role(_find(groups, b['group_id'])))) 'waiting': true,
       if (poll != null) 'poll': {'question': poll['question'], 'ends_at': DateTime.now().add(const Duration(days: 7)).toUtc().toIso8601String(), 'options': [for (final (i, t) in (poll['options'] as List).indexed) {'id': i + 1, 'text': t, 'votes': 0}]},
     };
@@ -350,11 +392,11 @@ class SampleBackend implements Transport {
     return _ok(_post(x));
   }
 
-  Json _comment(Json c) => {'id': c['id'], 'parent_id': c['parent_id'], 'text': c['text'], 'created_at': c['created_at'], 'author': _user(_find(users, c['by'])), 'liked': (c['likes'] as Set).contains(_uid), 'likes_count': (c['likes'] as Set).length};
+  Json _comment(Json c) => {'id': c['id'], 'parent_id': c['parent_id'], 'text': c['text'], 'created_at': c['created_at'], 'author': _user(_find(users, c['by'])), 'liked': (c['likes'] as Set).contains(_uid), 'likes_count': (c['likes'] as Set).length, 'edited': c['edited'] == true};
   Json _video(Json v) => {...v, 'author': _user(_find(users, v['by']))}..remove('by');
   String _role(Json g) => (g['roles'] as Map)[_uid] ?? '';
   Json _group(Json g) => {for (final e in g.entries) if (e.key != 'roles' && e.key != 'asked') e.key: e.value, 'membership': _role(g).isNotEmpty ? _role(g) : (g['asked'] as Set).contains(_uid) ? 'asked' : 'none', 'invite_url': '${AppConfig.shareBaseUrl}/group/${g['id']}'};
-  Json _community(Json c) => {...c, 'joined': (c['joined'] as Set).contains(_uid), 'can_post': (c['joined'] as Set).contains(_uid), 'can_notice': (c['joined'] as Set).contains(_uid) && _me['role'] == 'teacher'};
+  Json _community(Json c) => {...c, 'joined': (c['joined'] as Set).contains(_uid), 'can_post': (c['joined'] as Set).contains(_uid), 'can_notice': (c['joined'] as Set).contains(_uid) && (_me['role'] == 'teacher' || c['owner'] == _uid), 'can_manage': c['owner'] == _uid};
 
   // ---- chat
   List<Json> _myChats() => chats.where((c) => (c['members'] as List).contains(_uid)).toList();
@@ -373,10 +415,12 @@ class SampleBackend implements Transport {
     return {'id': c['id'], 'type': c['type'], 'title': c['type'] == 'direct' ? others.first['name'] : c['title'], 'people': others.take(3).toList(), 'members_count': c['members_count'] ?? (c['members'] as List).length, 'active_count': c['active_count'] ?? 0, 'group_id': c['group_id'], 'unread_count': (c['unread'] as Map?)?[_uid] ?? 0, 'muted': (c['muted'] as Map?)?[_uid] ?? false, 'last_message': msgs.isEmpty ? null : _message(msgs.last)};
   }
 
-  Json _message(dynamic m) => {'id': m['id'], 'type': m['type'], 'text': m['text'], 'created_at': m['created_at'], 'media_url': m['media_url'], 'thumb_url': m['thumb_url'], 'video_id': m['video_id'], 'duration': m['duration'], 'sender': _user(_find(users, m['by'])), 'seen': m['seen'] ?? true};
+  Json? _quote(dynamic m) => m == null ? null : {'id': m['id'], 'type': m['type'], 'text': m['text'], 'name': _find(users, m['by'])['name']};
+  List<Json> _faces(Map r) => [for (final t in {...r.values}) {'type': t, 'count': r.values.where((v) => v == t).length}];
+  Json _message(dynamic m) => {'unsent': m['unsent'] == true, 'reply_to': _quote(m['reply']), 'reactions': _faces((m['react'] as Map?) ?? {}), 'my_reaction': (m['react'] as Map?)?[_uid], 'id': m['id'], 'type': m['type'], 'text': m['text'], 'created_at': m['created_at'], 'media_url': m['media_url'], 'thumb_url': m['thumb_url'], 'video_id': m['video_id'], 'duration': m['duration'], 'sender': _user(_find(users, m['by'])), 'seen': m['seen'] ?? true};
   Json _addMessage(Json c, Json b, {int? by}) {
     final f = _media[b['media_id']];
-    final m = <String, dynamic>{'id': _next, 'by': by ?? _uid, 'type': b['type'] ?? 'text', 'text': b['text'] ?? '', 'created_at': _now, 'media_url': f?['url'], 'thumb_url': f?['thumb_url'], 'duration': b['duration'] ?? f?['duration'] ?? 0, 'seen': false};
+    final m = <String, dynamic>{'id': _next, 'by': by ?? _uid, 'type': b['type'] ?? 'text', 'text': b['text'] ?? '', 'created_at': _now, 'media_url': f?['url'], 'thumb_url': f?['thumb_url'], 'duration': b['duration'] ?? f?['duration'] ?? 0, 'seen': false, 'reply': (c['messages'] as List).where((m) => m['id'] == b['reply_to_id']).firstOrNull};
     if (f?['type'] == 'video') m['video_id'] = f!['id'];
     (c['messages'] as List).add(m);
     return m;

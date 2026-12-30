@@ -40,7 +40,7 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
-  final _text = TextEditingController(), _scroll = ScrollController();
+  final _text = TextEditingController(), _scroll = ScrollController(), _focus = FocusNode();
   final _messages = <Message>[], _out = <_Outgoing>[];
   Chat? _chat;
   Object? _error;
@@ -63,6 +63,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   late int _seenBus;
   int _seenId = 0;
+  int? _now;
+  Message? _replyTo;
   void _onBus() {
     final v = _bus.version('chat${widget.id}');
     if (v != _seenBus) {
@@ -77,6 +79,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _bus.removeListener(_onBus);
     _poll?.cancel();
     _text.dispose();
+    _focus.dispose();
     _scroll.dispose();
     scheduleMicrotask(() {
       _bus.bump('chats');
@@ -98,9 +101,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState(() => _error = null);
     try {
       final c = await r.one(widget.id);
-      final (m, seen) = await r.messages(widget.id);
+      final n = await r.news(widget.id);
       if (!mounted) return;
-      setState(() { _chat = c; _messages..clear()..addAll(m); _older = true; _seenId = seen; });
+      setState(() { _chat = c; _messages..clear()..addAll(n.messages); _older = true; _seenId = n.seenId; _now = n.now; });
       unawaited(r.read(widget.id).catchError((_) {}));
       _startPolling();
     } catch (e) {
@@ -114,8 +117,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _polling = true;
     final r = context.repos.chats;
     try {
-      final (m, seen) = await r.messages(widget.id, afterId: _messages.lastOrNull?.id);
-      if (mounted && seen != _seenId) setState(() => _seenId = seen);
+      final n = await r.news(widget.id, afterId: _messages.lastOrNull?.id, since: _now), m = n.messages;
+      _now = n.now ?? _now;
+      if (mounted && n.seenId != _seenId) setState(() => _seenId = n.seenId);
+      if (mounted && n.changed.isNotEmpty) setState(() => n.changed.forEach(_swap));
       if (mounted && m.isNotEmpty) {
         setState(() => _addNew(m));
         unawaited(r.read(widget.id).catchError((_) {}));
@@ -125,6 +130,51 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     } finally {
       _polling = false;
     }
+  }
+
+  /// Puts the newest copy of a message in the place of the old one.
+  void _swap(Message m) {
+    final i = _messages.indexWhere((x) => x.id == m.id);
+    if (i >= 0) _messages[i] = m;
+    if (m.unsent && _replyTo?.id == m.id) _replyTo = null;
+  }
+
+  Future<void> _change(Future<Message> Function() f) => context.attempt(() async {
+        final m = await f();
+        if (mounted) setState(() => _swap(m));
+      });
+
+  void _answer(Message m) {
+    if (m.unsent) return;
+    HapticFeedback.selectionClick();
+    setState(() => _replyTo = m);
+    _focus.requestFocus();
+  }
+
+  void _options(Message m) {
+    if (m.unsent) return;
+    HapticFeedback.selectionClick();
+    final r = context.repos.chats, mine = m.sender.id == _session.me?.id;
+    showSheet<void>(
+      context,
+      (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ReactionPicker(selected: m.myReaction, onPick: (k) { Navigator.pop(c); _change(() => r.react(widget.id, m.id, k)); }),
+        gap8,
+        MenuLine(LucideIcons.reply, 'Reply'.tr, () { Navigator.pop(c); _answer(m); }, arrow: false),
+        if (m.type == 'text')
+          MenuLine(LucideIcons.copy, 'Copy text'.tr, () {
+            Navigator.pop(c);
+            Clipboard.setData(ClipboardData(text: m.text));
+            context.toast('Message copied'.tr);
+          }, arrow: false),
+        if (mine)
+          MenuLine(LucideIcons.undo2, 'Take back message'.tr, () async {
+            Navigator.pop(c);
+            if (!await confirm(context, title: 'Take back this message?'.tr, body: 'Nobody in this chat can read it any more. They see that a message was taken back.'.tr, yes: 'Take back message'.tr) || !mounted) return;
+            await _change(() => r.unsend(widget.id, m.id));
+          }, color: C.red, arrow: false),
+      ]),
+    );
   }
 
   void _addNew(List<Message> l) {
@@ -157,12 +207,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// The message this new one answers. It is used once.
+  int? _takeReply() {
+    final id = _replyTo?.id;
+    if (id != null) setState(() => _replyTo = null);
+    return id;
+  }
+
   void _sendText() {
     final t = _text.text.trim();
     if (t.isEmpty) return;
     final r = context.repos.chats;
     _text.clear();
-    _send(_Outgoing(() => r.send(widget.id, text: t), text: t));
+    final to = _takeReply();
+    _send(_Outgoing(() => r.send(widget.id, text: t, replyTo: to), text: t));
   }
 
   Future<void> _attach() async {
@@ -171,20 +229,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (kind == null || !mounted) return;
     final f = kind == 'photo' ? await pickPhoto(context) : await pickVideo(context);
     if (f == null || !mounted) return;
-    final r = context.repos;
-    if (kind == 'photo') return _send(_Outgoing(() async => r.chats.send(widget.id, type: 'image', mediaId: (await r.media.send(f, 'image')).id), label: 'Photo'));
+    final r = context.repos, to = _takeReply();
+    if (kind == 'photo') return _send(_Outgoing(() async => r.chats.send(widget.id, type: 'image', mediaId: (await r.media.send(f, 'image')).id, replyTo: to), label: 'Photo'));
     final up = VideoUpload(r.media, maxBytes: mb * 1024 * 1024);
     _send(_Outgoing(() async {
       up.file == null ? await up.choose(f) : await up.resume();
       if (up.stage == UploadStage.tooBig) throw ApiException('This video is over the {0} limit.'.trf([sizeLimit(mb)]), status: 422);
       if (up.stage != UploadStage.ready) throw ApiException('The upload stopped. Try again.', status: 500);
-      return r.chats.send(widget.id, type: 'video', mediaId: (await up.finish(title: '', description: '')).id);
+      return r.chats.send(widget.id, type: 'video', mediaId: (await up.finish(title: '', description: '')).id, replyTo: to);
     }, label: 'Video'));
   }
 
   void _sendVoice(XFile f, int seconds) {
-    final r = context.repos;
-    _send(_Outgoing(() async => r.chats.send(widget.id, type: 'audio', mediaId: (await r.media.send(f, 'audio')).id, duration: seconds), label: 'Voice message'));
+    final r = context.repos, to = _takeReply();
+    _send(_Outgoing(() async => r.chats.send(widget.id, type: 'audio', replyTo: to, mediaId: (await r.media.send(f, 'audio')).id, duration: seconds), label: 'Voice message'));
   }
 
   @override
@@ -229,13 +287,30 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           final first = i == 0 || gap || _messages[i - 1].sender.id != m.sender.id;
                           return Column(key: ValueKey(m.id), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             if (gap) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Muted(dayLabel(m.at), size: 13, align: TextAlign.center)),
-                            _Bubble(m, mine: mine, showName: c.isGroup && !mine && first, group: c.isGroup),
+                            Dismissible(
+                              key: ValueKey('swipe${m.id}'),
+                              direction: m.unsent ? DismissDirection.none : DismissDirection.startToEnd,
+                              dismissThresholds: const {DismissDirection.startToEnd: .2},
+                              confirmDismiss: (_) async { _answer(m); return false; },
+                              background: Align(alignment: Alignment.centerLeft, child: Icon(LucideIcons.reply, size: 22, color: C.blue)),
+                              child: GestureDetector(onLongPress: () => _options(m), child: _Bubble(m, mine: mine, showName: c.isGroup && !mine && first, group: c.isGroup, onFaces: () => _options(m))),
+                            ),
                             if (i == lastMine && _out.isEmpty && !c.isGroup) Padding(padding: const EdgeInsets.only(bottom: 4), child: Muted((m.seen || m.id <= _seenId || i < _messages.length - 1 ? 'Seen' : 'Sent').tr, size: 13, align: TextAlign.right)),
                           ]);
                         },
                       ),
               ),
-              _Bar(text: _text, onSend: _sendText, onAttach: _attach, onVoice: _sendVoice),
+              if (_replyTo != null)
+                Container(
+                  decoration: BoxDecoration(color: C.card, border: Border(top: BorderSide(color: C.line))),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
+                  child: Row(spacing: 10, children: [
+                    Icon(LucideIcons.reply, size: 20, color: C.blue),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Bold('Replying to {0}'.trf([_replyTo!.sender.id == me ? 'yourself'.tr : _replyTo!.sender.name]), size: 14, lines: 1), Muted(quoteText(_replyTo!.type, _replyTo!.text), lines: 1)])),
+                    IconBtn(LucideIcons.x, 'Cancel', () => setState(() => _replyTo = null), size: 20, color: C.muted),
+                  ]),
+                ),
+              _Bar(text: _text, focus: _focus, onSend: _sendText, onAttach: _attach, onVoice: _sendVoice),
             ]),
     );
   }
@@ -248,6 +323,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         ]),
       );
 }
+
+/// What stands for a message in a quote.
+String quoteText(String type, String text) => switch (type) { 'image' => 'Photo'.tr, 'video' => 'Video'.tr, 'audio' => 'Voice message'.tr, _ => text };
 
 class _TextBubble extends StatelessWidget {
   const _TextBubble(this.text, this.mine);
@@ -273,23 +351,50 @@ class _TextBubble extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble(this.m, {required this.mine, required this.showName, required this.group});
+  const _Bubble(this.m, {required this.mine, required this.showName, required this.group, required this.onFaces});
+  final VoidCallback onFaces;
   final Message m;
   final bool mine, showName, group;
 
-  Widget _content(BuildContext context) {
+  Widget _quote(Quote q) => Container(
+        constraints: const BoxConstraints(maxWidth: 260),
+        margin: const EdgeInsets.only(bottom: 3),
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+        decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(10), border: Border(left: BorderSide(color: C.blue, width: 3))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text(q.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: C.navyInk)), Muted(quoteText(q.type, q.text), size: 13, lines: 2)]),
+      );
+
+  Widget _faces() => Semantics(
+        button: true,
+        label: 'Reactions'.tr,
+        child: InkWell(
+          onTap: onFaces,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            margin: const EdgeInsets.only(top: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: m.myReaction == null ? C.line : C.blue)),
+            child: Row(mainAxisSize: MainAxisSize.min, spacing: 5, children: [
+              for (final (type, _) in m.reactions) if (reactionOf(type) case final r?) Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, color: r.color), child: Icon(r.icon, size: 10, color: Colors.white)),
+              if (m.reactions.fold(0, (a, r) => a + r.$2) case final n when n > 1) Muted(num_(n), size: 13),
+            ]),
+          ),
+        ),
+      );
+
+  /// The message, with what it answers on top and the reactions under it.
+  Widget _content(BuildContext context) => m.replyTo == null && m.reactions.isEmpty
+      ? _body(context)
+      : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [if (m.replyTo != null) _quote(m.replyTo!), _body(context), if (m.reactions.isNotEmpty) _faces()]);
+
+  Widget _body(BuildContext context) {
+    if (m.unsent) return Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: C.border)), child: Text('This message was taken back'.tr, style: TextStyle(fontSize: 15, height: 1.35, fontStyle: FontStyle.italic, color: C.muted)));
     Widget media(Widget child) => ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 240, child: child));
     return switch (m.type) {
       'image' => InkWell(onTap: () => openPhotos(context, [m.url], 0), child: media(AppImage(m.url, height: 150, label: 'Photo'.tr))),
       'video' => media(VideoThumb(thumb: m.thumb, seconds: m.seconds, height: 140, disc: 50, onTap: () => context.push('/video/${m.videoId}'))),
       'audio' => VoiceBubble(m, mine: mine),
-      _ => InkWell(
-          onLongPress: () {
-            Clipboard.setData(ClipboardData(text: m.text));
-            context.toast('Message copied'.tr);
-          },
-          child: _TextBubble(m.text, mine),
-        ),
+      _ => _TextBubble(m.text, mine),
     };
   }
 
@@ -372,7 +477,8 @@ class _VoiceBubbleState extends State<VoiceBubble> {
 }
 
 class _Bar extends StatefulWidget {
-  const _Bar({required this.text, required this.onSend, required this.onAttach, required this.onVoice});
+  const _Bar({required this.focus, required this.text, required this.onSend, required this.onAttach, required this.onVoice});
+  final FocusNode focus;
   final TextEditingController text;
   final VoidCallback onSend, onAttach;
   final void Function(XFile, int seconds) onVoice;
@@ -437,7 +543,7 @@ class _BarState extends State<_Bar> {
                 : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     IconBtn(LucideIcons.image, 'Send a photo or video', widget.onAttach, color: C.blue),
                     IconBtn(LucideIcons.mic, 'Record a voice message', () => context.attempt(_start), color: C.blue),
-                    Expanded(child: RoundInput(widget.text, 'Message'.tr, filled: true)),
+                    Expanded(child: RoundInput(widget.text, 'Message'.tr, filled: true, focus: widget.focus)),
                     IconBtn(LucideIcons.sendHorizontal, 'Send', widget.onSend, color: C.blue),
                   ]),
           ),
