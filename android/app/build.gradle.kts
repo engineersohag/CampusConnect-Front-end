@@ -57,6 +57,11 @@ android {
 
     buildTypes {
         release {
+            // The code shrinker removed parts that the ads library opens by name (WorkDatabase),
+            // and the app closed at start on every phone. Turn it on only with keep rules and a
+            // green "phone" job on GitHub.
+            isMinifyEnabled = false
+            isShrinkResources = false
             // Without key.properties the APK gets the test key: fine for testing, not for Google Play.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("test")
         }
