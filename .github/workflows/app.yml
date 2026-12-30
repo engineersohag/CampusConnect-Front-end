@@ -1,0 +1,66 @@
+name: App
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: Laravel API address, for example https://api.example.com/api/v1. Empty uses the API_BASE_URL variable of the repository, or the live server.
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Build APK
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://sutro.sohagops.com/api/v1' }}
+          SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL || 'https://sutro.sohagops.com' }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          AD_UNIT_ANDROID: ${{ vars.AD_UNIT_ANDROID }}
+        run: |
+          defines=(--dart-define=API_BASE_URL="$API_BASE_URL")
+          for name in SHARE_BASE_URL GOOGLE_SERVER_CLIENT_ID AD_UNIT_ANDROID; do
+            if [ -n "${!name}" ]; then defines+=("--dart-define=$name=${!name}"); fi
+          done
+          flutter build apk --release "${defines[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sutro-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
