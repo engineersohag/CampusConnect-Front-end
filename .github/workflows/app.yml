@@ -51,7 +51,7 @@ jobs:
         env:
           API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://sutro.sohagops.com/api/v1' }}
           SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL || 'https://sutro.sohagops.com' }}
-          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID || '737430195712-phr6i1sqtmhcjd3m8tq9uni3edi8p828.apps.googleusercontent.com' }}
           AD_UNIT_ANDROID: ${{ vars.AD_UNIT_ANDROID }}
         run: |
           defines=(--dart-define=API_BASE_URL="$API_BASE_URL")
